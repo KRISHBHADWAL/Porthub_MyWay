@@ -1,25 +1,25 @@
 package dev.porthub.steam
 
-import android.util.Log
 import javax.crypto.Cipher
 
 /**
- * JavaSteam 1.8.0 installs BouncyCastle and sends every depot chunk's AES-CBC decryption through its pure-Java
- * provider ("BC"), which measured 16 MB/s on the S24 FE against 769 MB/s for Android's Conscrypt provider.
- * That capped real downloads near 3 MiB/s. Keep BouncyCastle for the manifest/crypto helpers that ask for it,
- * but point CryptoHelper.SEC_PROV at AndroidOpenSSL so chunk decryption uses native AES.
+ * JavaSteam 1.8.0 decrypts every chunk of a download with BouncyCastle, in plain Java: 16 MB/s on an S24 FE, where Android's own
+ * provider does 769 MB/s. The build points DepotChunk here (NativeChunkAes in build.gradle.kts).
+ *
+ * Only DepotChunk: signing in over TCP needs an RSA cipher that Android's provider doesn't have, so the rest of JavaSteam keeps
+ * BouncyCastle.
  */
 object SteamCrypto {
-    private const val TAG = "SteamCrypto"
-    private const val PROVIDER = "AndroidOpenSSL"
+    private const val ANDROID = "AndroidOpenSSL"
+    private const val JAVASTEAM = "BC"
 
-    fun preferPlatformAes() {
-        runCatching {
-            Cipher.getInstance("AES/CBC/PKCS7Padding", PROVIDER)
-            val helper = Class.forName("in.dragonbra.javasteam.util.crypto.CryptoHelper")
-            val field = helper.getDeclaredField("SEC_PROV").apply { isAccessible = true }
-            field.set(null, PROVIDER)
-            Log.i(TAG, "JavaSteam AES provider: ${field.get(null)}")
-        }.onFailure { Log.w(TAG, "couldn't switch JavaSteam AES to $PROVIDER", it) }
-    }
+    private val provider: String by lazy { choose { Cipher.getInstance(it, ANDROID) } }
+
+    /** The provider for a chunk's ciphers. */
+    @JvmStatic
+    fun chunkProvider(): String = provider
+
+    /** Android's, if it [has] both ciphers a chunk needs. */
+    internal fun choose(has: (String) -> Unit): String =
+        if (runCatching { has("AES/ECB/NoPadding"); has("AES/CBC/PKCS7Padding") }.isSuccess) ANDROID else JAVASTEAM
 }

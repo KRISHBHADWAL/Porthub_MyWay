@@ -66,6 +66,10 @@ class SteamDownloads(private val steam: SteamManager) {
 
         // Progress is measured from the bytes actually present on disk: DepotDownloader's own percent counts
         // missing/preallocated files while resuming, and can go past 100% before the first chunk is written.
+        // An SD card can't tell: exFAT counts a file as written once it has its size, and asking for thousands of
+        // files every second is slow there. So what was there at the start and what has arrived since are added up.
+        val arrived = ConcurrentHashMap<Int, Long>()
+        val card = SlowCard.isCard(dir)
         val depotSizes = ConcurrentHashMap<Int, Long>()
         var failure: Throwable? = null
         val progressFiles = AtomicReference<List<String>>(emptyList())
@@ -88,7 +92,9 @@ class SteamDownloads(private val steam: SteamManager) {
                 val before = lastDiskMeasure.get()
                 if (force || now - before >= 1_000) {
                     if (force || lastDiskMeasure.compareAndSet(before, now)) {
-                        measuredDisk.set(dev.porthub.work.Space.taken(dir, progressFiles.get()))
+                        measuredDisk.set(
+                            if (card) initialDisk.get() + arrived.values.sum() else dev.porthub.work.Space.taken(dir, progressFiles.get()),
+                        )
                     }
                 }
             }
@@ -98,14 +104,13 @@ class SteamDownloads(private val steam: SteamManager) {
             val grownMb = (taken - initialDisk.get()).coerceAtLeast(0L) / 1_048_576.0
             val secs = (now - firstChunk.get()) / 1000.0
             val line = when {
-                mb <= 0 -> status ?: "Preparing download…"
-                firstChunk.get() == 0L || secs < 1 -> "%.0f MiB downloaded".format(mb)
+                mb <= 0 || firstChunk.get() == 0L -> status ?: "Preparing download…"
+                secs < 1 -> "%.0f MiB downloaded".format(mb)
                 else -> "%.0f MiB · %.1f MiB/s".format(mb, grownMb / secs)
             }
             onProgress(fraction, line)
         }
 
-        val card = SlowCard.isCard(dir)
         // Bringing a half-downloaded file of several gigabytes back to size takes minutes on a card, and has to count as progress.
         if (card) SlowCard.prepare(dir)
         if (card) SlowCard.limit(dir) { made ->
@@ -143,6 +148,8 @@ class SteamDownloads(private val steam: SteamManager) {
 
             override fun onChunkCompleted(depotId: Int, depotPercentComplete: Float, compressedBytes: Long, uncompressedBytes: Long) {
                 if (firstChunk.compareAndSet(0L, android.os.SystemClock.elapsedRealtime())) priority.close()
+                // The bytes of this depot so far, not of this chunk.
+                arrived.merge(depotId, uncompressedBytes, ::maxOf)
                 report()
             }
 

@@ -204,24 +204,23 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
     private val lastConnect = java.util.concurrent.atomic.AtomicLong(0)
     private val connecting = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    /**
-     * Starts one connection attempt. JavaSteam's connect() asserts that no previous connection is left (and
-     * crashes if two connects overlap, e.g. when rotating the activity calls resume() again while connecting).
-     * Until a Connected/Disconnected callback arrives, no other connect() may run.
-     */
+    /** Connects again, unless that was tried moments ago. For callers that come back by themselves. */
     private fun reconnect() {
-        if (!wantOnline || client.isConnected || connecting.get()) return
-        val now = System.currentTimeMillis()
-        if (now - lastConnect.get() < CONNECT_SPACING_MS) return
+        if (!wantOnline || client.isConnected || System.currentTimeMillis() - lastConnect.get() < CONNECT_SPACING_MS) return
         startConnect()
     }
 
+    /** Connects again as soon as that's allowed. Nobody else may ask, so a try that comes too early would be the last one. */
+    private suspend fun reconnectSoon() {
+        delay(reconnectDelay(System.currentTimeMillis() - lastConnect.get()))
+        if (wantOnline && !client.isConnected) startConnect()
+    }
+
+    /**
+     * Starts one connection attempt. JavaSteam's connect() crashes when two overlap, as when turning the screen calls
+     * resume() again meanwhile. So no other one starts until this one's Connected or Disconnected callback has come.
+     */
     private fun startConnect() {
-        if (client.isConnected) {
-            connecting.set(false)
-            onConnected()
-            return
-        }
         if (!connecting.compareAndSet(false, true)) return
         lastConnect.set(System.currentTimeMillis())
         scope.launch {
@@ -230,10 +229,7 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
             } catch (t: Throwable) {
                 connecting.set(false)
                 Log.w(TAG, "Steam connect failed", t)
-                if (wantOnline && t !is kotlinx.coroutines.CancellationException) {
-                    delay(3000)
-                    reconnect()
-                }
+                if (wantOnline && t !is kotlinx.coroutines.CancellationException) reconnectSoon()
             }
         }
     }
@@ -337,7 +333,7 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
         wantOnline = true
         _state.value = SteamState.Connecting
         // connect() resolves the CM server list over HTTP, so keep it off the main thread.
-        if (client.isConnected) onConnected() else startConnect()
+        scope.launch { if (client.isConnected) onConnected() else startConnect() }
     }
 
     private fun onConnected() {
@@ -446,10 +442,7 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
         if (!cb.isUserInitiated && wantOnline) {
             // An auth session dies with its connection; a fresh one starts on reconnect.
             if (pending is Pending.Qr || pending is Pending.Password) authJob?.cancel()
-            scope.launch {
-                delay(3000)
-                if (wantOnline && !client.isConnected) reconnect()
-            }
+            scope.launch { reconnectSoon() }
         }
     }
 
@@ -808,6 +801,10 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
         private const val DEVICE_NAME = "PortHub (Android)"
         private const val KEY_LOGIN_ID = "login_id"
         private const val CONNECT_SPACING_MS = 5_000L
+
+        /** How long to wait before connecting again, [since] milliseconds after the last try. */
+        internal fun reconnectDelay(since: Long): Long = (CONNECT_SPACING_MS - since).coerceIn(3_000L, CONNECT_SPACING_MS)
+
         private const val CHUNK = 200
         private const val PARALLEL = 3
         private const val APP_INFO_CHUNK = 40
