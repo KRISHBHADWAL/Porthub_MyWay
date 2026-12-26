@@ -19,7 +19,7 @@ class TouchSyncTest {
 
     @Test fun untouchedCopyGetsTheGlobalPushed() {
         assertEquals(GlobalTouchSync.Action.PUSH_GLOBAL, GlobalTouchSync.decide("old", "old", "g", standards, false))
-        assertEquals(GlobalTouchSync.Action.PUSH_GLOBAL, GlobalTouchSync.decide(standards, null, "g", standards, false))
+        assertEquals(GlobalTouchSync.Action.PUSH_GLOBAL, GlobalTouchSync.decide("s", null, "g", standards, false))
     }
 
     @Test fun customLayoutSurvivesGlobalChanges() {
@@ -29,7 +29,7 @@ class TouchSyncTest {
 
     @Test fun existingNonStandardLayoutIsTreatedAsCustomOnFirstSync() {
         assertEquals(GlobalTouchSync.Action.KEEP_LOCAL, GlobalTouchSync.decide("custom", null, "g", standards, false))
-        assertEquals(GlobalTouchSync.Action.PUSH_GLOBAL, GlobalTouchSync.decide(standards, null, "g", standards, false))
+        assertEquals(GlobalTouchSync.Action.PUSH_GLOBAL, GlobalTouchSync.decide("s", null, "g", standards, false))
     }
 
     @Test fun anUnchangedGameGetsTheSharedLayout() {

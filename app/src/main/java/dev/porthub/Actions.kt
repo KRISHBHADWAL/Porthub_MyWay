@@ -661,7 +661,7 @@ class Actions(private val ctx: Context) {
             recorded(game, recipe) {
                 preflight(recipe, key)
                 s.journal.step(recipe.id, SetupStep.BUILD)
-                val apk = HadesSetup.rebuild(ctx, recipe, s.embedBuilder) { m -> s.jobs.update(key) { it.copy(message = m) } }
+                val apk = HadesSetup.rebuild(ctx, recipe, s.embedBuilder, s.icons) { m -> s.jobs.update(key) { it.copy(message = m) } }
                 s.journal.step(recipe.id, SetupStep.INSTALL)
                 keepSaves(game, recipe, key)
                 installHades(apk, key)
@@ -1846,7 +1846,7 @@ class Actions(private val ctx: Context) {
                 }
             }
             override suspend fun build(progress: (Float?, String) -> Unit) =
-                HadesSetup.build(ctx, recipe, s.files.dir(game), plan(), s.embedBuilder, progress)
+                HadesSetup.build(ctx, fitted(recipe), s.files.dir(game), plan(), s.embedBuilder, s.icons, progress)
             override suspend fun install(apk: java.io.File) = installHades(apk, key(SetupPart.APP), setup)
         }
 
@@ -1868,7 +1868,7 @@ class Actions(private val ctx: Context) {
                 }
                 downloadBaseApk(recipe, key)
                 port // Not an app at all: say so before spending minutes on the build.
-                return s.embedBuilder.build(recipe, files, progress)
+                return s.embedBuilder.build(recipe, files, progress = progress)
             }
 
             override fun fromAuthor() = s.unityBuilder.signingCertificate()?.let { s.installer.signedByOtherKey(port, it) } ?: false
@@ -2368,7 +2368,7 @@ class Actions(private val ctx: Context) {
         launchJob(slimKey(recipe), "Freeing space in ${recipe.name}") { key ->
             val progress: (Float?, String) -> Unit = { p, m -> s.jobs.update(key) { it.copy(progress = p, message = m) } }
             if (!s.embedBuilder.baseApk(recipe).isFile) downloadBaseApk(recipe, key)
-            val apk = s.embedBuilder.build(recipe, emptyList(), progress)
+            val apk = s.embedBuilder.build(recipe, emptyList(), progress = progress)
             try {
                 installSaying(apk, key, confirm = "Confirm the update in Android's dialog…")
             } finally {
