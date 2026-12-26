@@ -959,10 +959,10 @@ class Actions(private val ctx: Context) {
     }
 
     private fun launchPrepared(recipe: Recipe, game: LibraryGame?, safe: Boolean, steam: Boolean? = null): Boolean {
-        if (safe || !recipe.touch || recipe.bridgePackage == null) return openPort(recipe, game, safe, steam)
+        val pkg = recipe.bridgePackage?.takeIf { recipe.touch && !safe } ?: return openPort(recipe, game, safe, steam)
         if (s.installer.knownPackage(recipe) == null) return false
         pendingTouchRecipe = recipe
-        if (!globalTouch.waiting(recipe.bridgePackage)) return openPort(recipe, game, safe, steam)
+        if (!globalTouch.waiting(pkg)) return openPort(recipe, game, safe, steam)
         s.appScope.launch {
             runCatching { withTimeoutOrNull(3_000) { syncTouchFor(recipe) } }
             withContext(Dispatchers.Main) { openPort(recipe, game, safe, steam) }
