@@ -139,7 +139,11 @@ object CompatibilityResolver {
                 if (device.sdk < 31) blocks += "Needs Android 12. This device has Android ${androidName(device.sdk)}."
                 graphics("Vulkan", "1.1", device.vulkan, certain = true, source = "")
             }
-            if (recipe.godot != null) graphics("Vulkan", "1.0", device.vulkan, certain = true, source = "")
+            recipe.godot?.let { godot ->
+                // GodotBuilder sets the compatibility renderer for games that opt into OpenGL.
+                if (godot.opengl) graphics("OpenGL ES", "3.0", device.gles, certain = true, source = "")
+                else graphics("Vulkan", "1.0", device.vulkan, certain = true, source = "")
+            }
             if (!recipe.unity?.gles3.isNullOrEmpty()) graphics("OpenGL ES", "3.0", device.gles, certain = true, source = "")
         }
         rules.needs.filter { it.recipe == recipe.id }.forEach { n ->
