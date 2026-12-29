@@ -1153,3 +1153,11 @@ Step 1 of the Mali and Exynos plan. The Vulkan version says little: a Mali-G68 h
 - **Nothing about the device stops Set up any more** (the user, 2026-12-30: "Never put hard blockers, just warnings"). That also goes for the Android version and CPU type, and for Hades' own checks, which moved into `CompatibilityResolver`. `Fit.UNFIT` ("Probably won't run on this device") is for needs that are proven and not met. PortHub asks once before the download, and "Set up anyway" goes on. Android itself still refuses an app that's made for a newer version or another CPU.
 - "Can't be set up" is left for ports with nothing to install or the wrong store's files. Searching in "All ports" finds those too. It used to say "No matching ports".
 - OpenGL ES extensions aren't recorded: no rule needs them yet.
+
+### One game per player on a Mali phone (2026-12-30, branch claude/device-check, not released)
+
+Mali-G68, Android 13, by touch. Boneraiser Minions, Gravity Circuit, Rakuen, Overlooting and Axiom Verge start, play sound and run at their normal speed. Megabonk runs at 28-30 fps.
+- **Fixed:** the IL2CPP loader put a freed environment array back after Box64's start-up. Mali's driver calls `getenv` from the render thread, so Megabonk crashed in 3 of 5 starts. `env_pin` now runs before `bx_init`: 6 of 6 starts work. Games built earlier need "Build again".
+- **Open:** Mali has no BC textures. Megabonk's DXT1 and DXT5 textures (303) are black, RGBA32 ones are fine. Set up would have to convert them.
+- **Open, LÖVE player:** opening a game from its icon while it's in the background ends on the home screen.
+- **Open, GameMaker player:** landscape games are cut off when the phone is upright.
