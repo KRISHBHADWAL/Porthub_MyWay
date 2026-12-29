@@ -142,8 +142,8 @@ data class Recipe(
     fun canUploadSaves(store: dev.porthub.store.Store): Boolean =
         if (store == dev.porthub.store.Store.GOG) saves?.gogUpload == true else saves?.upload == true || hadesAudio != null
 
-    /** The game can load a graphics driver other than Android's own. So far only the macOS runner's games. */
-    val drivers: Boolean get() = macos != null
+    /** The game can load a graphics driver other than Android's own. Older game apps also have to advertise it over the bridge. */
+    val drivers: Boolean get() = desktop != null
 
     /** PortHub's touch controls work in this game: the macOS, Windows and Unity runners have them. Stacklands is played by touch, with its own buttons as a mod. */
     val touch: Boolean get() = desktop != null || unity != null && !ownTouch
