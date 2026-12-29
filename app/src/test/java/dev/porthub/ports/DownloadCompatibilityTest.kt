@@ -29,6 +29,12 @@ class DownloadCompatibilityTest {
         assertEquals(0, latestFix(listOf("port-legacy.apk", "port-0.3.4v2.apk"), 0))
     }
 
+    @Test fun finishedFilesCountUntilTheNextChunkDoes() {
+        assertEquals(0L, SteamDownloads.receivedBytes(emptyMap(), emptyMap()))
+        assertEquals(500L, SteamDownloads.receivedBytes(emptyMap(), mapOf(1 to 500L)))
+        assertEquals(1_300L, SteamDownloads.receivedBytes(mapOf(1 to 900L, 2 to 100L), mapOf(1 to 500L, 2 to 400L)))
+    }
+
     @Test fun progressComesFromBytesActuallyOnDisk() {
         assertEquals(0f, SteamDownloads.progressFraction(0, 0))
         assertEquals(0f, SteamDownloads.progressFraction(0, 4_830))

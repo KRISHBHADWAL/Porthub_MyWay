@@ -69,6 +69,8 @@ class SteamDownloads(private val steam: SteamManager) {
         // An SD card can't tell: exFAT counts a file as written once it has its size, and asking for thousands of
         // files every second is slow there. So what was there at the start and what has arrived since are added up.
         val arrived = ConcurrentHashMap<Int, Long>()
+        val finished = ConcurrentHashMap<Int, Long>()
+        val atStart = ConcurrentHashMap<String, Long>()
         val card = SlowCard.isCard(dir)
         val depotSizes = ConcurrentHashMap<Int, Long>()
         var failure: Throwable? = null
@@ -93,7 +95,7 @@ class SteamDownloads(private val steam: SteamManager) {
                 if (force || now - before >= 1_000) {
                     if (force || lastDiskMeasure.compareAndSet(before, now)) {
                         measuredDisk.set(
-                            if (card) initialDisk.get() + arrived.values.sum() else dev.porthub.work.Space.taken(dir, progressFiles.get()),
+                            if (card) initialDisk.get() + receivedBytes(arrived, finished) else dev.porthub.work.Space.taken(dir, progressFiles.get()),
                         )
                     }
                 }
@@ -131,7 +133,9 @@ class SteamDownloads(private val steam: SteamManager) {
                         val wanted = files.map(dev.porthub.ports.DataPlacer::globToRegex)
                         val selected = if (wanted.isEmpty()) listed.toList() else listed.filter { path -> wanted.any { it.matches(path) } }
                         progressFiles.set(selected)
-                        val taken = dev.porthub.work.Space.taken(dir, selected)
+                        val taken = selected.sumOf { path ->
+                            dev.porthub.work.Space.taken(dir, listOf(path)).also { if (card && it > 0) atStart[File(dir, path).path] = it }
+                        }
                         initialDisk.set(taken)
                         measuredDisk.set(taken)
                         val total = depotSizes.values.sum()
@@ -153,7 +157,13 @@ class SteamDownloads(private val steam: SteamManager) {
                 report()
             }
 
+            // Sent instead of onChunkCompleted for a file's last chunk, so a game of small files may send nothing else.
             override fun onFileCompleted(depotId: Int, fileName: String, depotPercentComplete: Float) {
+                if (firstChunk.compareAndSet(0L, android.os.SystemClock.elapsedRealtime())) priority.close()
+                if (card) {
+                    val file = File(fileName).let { if (it.isAbsolute) it else File(dir, fileName) }
+                    finished.merge(depotId, (file.length() - (atStart.remove(file.path) ?: 0L)).coerceAtLeast(0L), Long::plus)
+                }
                 report()
             }
 
@@ -187,6 +197,13 @@ class SteamDownloads(private val steam: SteamManager) {
         steam.lastDownloadError = null
         val licenses = if (attempt == 1) firstLicenses else steam.awaitDownloadReady { onProgress(0f, it) }
         failure = null
+        // What arrived in the last try is on disk now and gets measured again.
+        arrived.clear()
+        finished.clear()
+        atStart.clear()
+        initialDisk.set(0)
+        measuredDisk.set(0)
+        firstChunk.set(0)
         val wake = CompletableDeferred<Unit>()
         val listener = listener(wake)
         lastProgress.set(android.os.SystemClock.elapsedRealtime())
@@ -199,7 +216,7 @@ class SteamDownloads(private val steam: SteamManager) {
             maxDownloads = 8,
             // VZipUtil's LZMA windows are capped at four by LzmaWindows (8 MB each), so four decompressions
             // fit the same heap budget and leave LZMA depots (like Blasphemous) from becoming the next cap.
-            maxDecompress = 4,
+            maxDecompress = if (LzmaWindows.installed()) 4 else 2,
             maxFileWrites = if (card) 1 else 2,
             androidEmulation = true,
         ).use { dd ->
@@ -326,6 +343,10 @@ class SteamDownloads(private val steam: SteamManager) {
         private const val TIMEOUT_ATTEMPTS = 10
         private const val STALL_MS = 120_000L
         private const val STALL_RETRIES = 3
+
+        /** Bytes that arrived per depot. The chunk count is cumulative and takes in finished files with the next chunk, so the larger one counts. */
+        internal fun receivedBytes(chunks: Map<Int, Long>, files: Map<Int, Long>): Long =
+            (chunks.keys + files.keys).sumOf { maxOf(chunks[it] ?: 0L, files[it] ?: 0L) }
 
         /** Completed fraction from the bytes present in the download folder; 100% is only reported by the success path. */
         internal fun progressFraction(taken: Long, total: Long): Float =
