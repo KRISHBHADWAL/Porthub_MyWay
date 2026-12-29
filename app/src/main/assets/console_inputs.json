@@ -567,6 +567,10 @@
   "pick": "manual",
   "needs": "Super Mario Sunshine USA (GMSE01) as an .iso, ideally named GMSE01.iso, in a common storage folder; the game finds it."
  },
+ "xhyn-ph/xhyn-iv-recomp": {
+  "pick": "file",
+  "needs": "Requires both the USA Xbox 360 disc image and Title Update 8 (0.0.8.5). Keep the disc image intact."
+ },
  "teclilla18/sonic-riders-recomp": {
   "pick": "pc",
   "needs": "Built on a Windows PC from your Sonic Riders (USA) disc image (.iso or .rvz)."

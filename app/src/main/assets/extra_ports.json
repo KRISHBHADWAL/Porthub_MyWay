@@ -6686,7 +6686,8 @@
    "originalSystems": [
     "Xbox 360"
    ],
-   "notes": "Unofficial GTA IV port for Android with customizable touch controls, controller support, and graphics settings."
+   "notes": "Requires both the USA Xbox 360 disc image and Title Update 8 (0.0.8.5). Keep the disc image intact.",
+   "apkPattern": "^XHYN-IV-[0-9A-Za-z.-]+\\.apk$"
   },
   {
    "id": "x-xg-hinata-zdr-android-metroid-dread",
