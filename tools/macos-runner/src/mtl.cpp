@@ -5,6 +5,7 @@
 // set 1 = fragment; buffer(i) -> binding i (storage buffer), texture(i) -> 32+i, sampler(i) -> 48+i.
 #include <android/native_window.h>
 #include "vkload.h"
+#include "vk_memory.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,6 +47,8 @@ static VkPhysicalDevice g_pd;
 static VkDevice g_dev;
 static VkQueue g_queue;
 static uint32_t g_qfam;
+static VkPhysicalDeviceMemoryProperties g_memory;
+static VkDeviceSize g_storage_align;
 static uint32_t g_mt_host, g_mt_local, g_mt_read;
 static std::mutex g_qlock;
 static PFN_vkCmdPushDescriptorSetKHR p_push;
@@ -58,15 +61,10 @@ static PFN_vkCmdSetDepthCompareOpEXT p_dcmp;
 static PFN_vkCmdSetStencilTestEnableEXT p_ste;
 static PFN_vkCmdSetStencilOpEXT p_sop;
 
-static uint32_t memtype(uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags avoid) {
-    VkPhysicalDeviceMemoryProperties mp; vkGetPhysicalDeviceMemoryProperties(g_pd, &mp);
-    // Lazily allocated memory is only for transient attachments. Turnip lists such a type, and has no other that isn't host visible.
-    for (uint32_t i = 0; i < mp.memoryTypeCount; i++) if (mp.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) bits &= ~(1u << i);
-    for (uint32_t i = 0; i < mp.memoryTypeCount; i++)
-        if ((bits & (1u << i)) && (mp.memoryTypes[i].propertyFlags & want) == want && !(mp.memoryTypes[i].propertyFlags & avoid)) return i;
-    for (uint32_t i = 0; i < mp.memoryTypeCount; i++)
-        if ((bits & (1u << i)) && (mp.memoryTypes[i].propertyFlags & want) == want) return i;
-    return ~0u;
+static uint32_t resource_type(uint32_t bits, MemoryUse use) {
+    uint32_t type = memtype(g_memory, bits, use);
+    if (type == ~0u) { LOG("no compatible Vulkan memory for mask %#x, use %d\n", bits, (int)use); abort(); }
+    return type;
 }
 
 static void make_dummies(void);
@@ -78,12 +76,21 @@ static bool vk_open(const std::string &driver) {
     const char *iext[] = { "VK_KHR_surface", "VK_KHR_android_surface" };
     ici.enabledExtensionCount = 2; ici.ppEnabledExtensionNames = iext;
     if (vkCreateInstance(&ici, nullptr, &g_inst) != VK_SUCCESS) return false;
-    uint32_t n = 1; vkEnumeratePhysicalDevices(g_inst, &n, &g_pd);
-    if (!n || !g_pd) return false;
+    uint32_t n = 1;
+    VkResult found = vkEnumeratePhysicalDevices(g_inst, &n, &g_pd);
+    if ((found != VK_SUCCESS && found != VK_INCOMPLETE) || !n || !g_pd) return false;
     if (!driver.empty() && !vk_driver_loaded(driver)) return false;
     uint32_t nq = 0; vkGetPhysicalDeviceQueueFamilyProperties(g_pd, &nq, nullptr);
+    if (!nq) return false;
     std::vector<VkQueueFamilyProperties> qf(nq); vkGetPhysicalDeviceQueueFamilyProperties(g_pd, &nq, qf.data());
-    for (uint32_t i = 0; i < nq; i++) if (qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) { g_qfam = i; break; }
+    g_qfam = 0;
+    while (g_qfam < nq && (!qf[g_qfam].queueCount || !(qf[g_qfam].queueFlags & VK_QUEUE_GRAPHICS_BIT))) ++g_qfam;
+    if (g_qfam == nq) return false;
+    vkGetPhysicalDeviceMemoryProperties(g_pd, &g_memory);
+    g_mt_host = memtype(g_memory, ~0u, MemoryUse::Upload);
+    g_mt_read = memtype(g_memory, ~0u, MemoryUse::Readback);
+    g_mt_local = memtype(g_memory, ~0u, MemoryUse::Image);
+    if (g_mt_host == ~0u || g_mt_read == ~0u || g_mt_local == ~0u) return false;
     float prio = 1;
     VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO }; qci.queueFamilyIndex = g_qfam; qci.queueCount = 1; qci.pQueuePriorities = &prio;
     VkPhysicalDeviceFeatures have; vkGetPhysicalDeviceFeatures(g_pd, &have);
@@ -111,10 +118,8 @@ static void vk_init(void) {
     GP(p_push, "vkCmdPushDescriptorSetKHR"); GP(p_cull, "vkCmdSetCullModeEXT"); GP(p_front, "vkCmdSetFrontFaceEXT");
     GP(p_topo, "vkCmdSetPrimitiveTopologyEXT"); GP(p_dte, "vkCmdSetDepthTestEnableEXT"); GP(p_dwe, "vkCmdSetDepthWriteEnableEXT");
     GP(p_dcmp, "vkCmdSetDepthCompareOpEXT"); GP(p_ste, "vkCmdSetStencilTestEnableEXT"); GP(p_sop, "vkCmdSetStencilOpEXT");
-    g_mt_host = memtype(~0u, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
-    g_mt_read = memtype(~0u, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
     VkPhysicalDeviceProperties p; vkGetPhysicalDeviceProperties(g_pd, &p);
-    g_mt_local = memtype(~0u, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
+    g_storage_align = p.limits.minStorageBufferOffsetAlignment;
     if (const char *used = own ? getenv("PORTHUB_DRIVER_USED") : nullptr)
         if (FILE *uf = fopen(used, "w")) { fprintf(uf, "%s\n", p.deviceName); fclose(uf); }
     LOG("Vulkan device %s, queue family %u, memtypes host %u local %u read %u\n", p.deviceName, g_qfam, g_mt_host, g_mt_local, g_mt_read);
@@ -133,11 +138,11 @@ static thread_local VkMemoryRequirements *t_probe;                              
 static uint64_t g_mem_total, g_mem_logged, g_placed;
 extern "C" long long m0_found_data_bytes(void);
 static uint64_t g_nh_buf, g_nh_buf_n, g_nh_tex, g_nh_tex_n;   // outside heaps: bytes / count
-static Mem mem_alloc(VkMemoryRequirements r, uint32_t type) {
+static Mem mem_alloc(VkMemoryRequirements r, MemoryUse use) {
     if (Heap *h = t_place) {
         t_place = nullptr;
         VkDeviceSize o = t_place_off;
-        if ((r.memoryTypeBits & (1u << h->type)) && o % r.alignment == 0 && o + r.size <= h->size) {
+        if ((r.memoryTypeBits & (1u << h->type)) && o % r.alignment == 0 && o <= h->size && r.size <= h->size - o) {
             g_placed += r.size;
             return { h->m, o, h->map ? h->map + o : nullptr, false };
         }
@@ -149,7 +154,9 @@ static Mem mem_alloc(VkMemoryRequirements r, uint32_t type) {
     if (g_mem_total - g_mem_logged >= (256ull << 20)) { g_mem_logged = g_mem_total; LOG("GPU memory allocated outside heaps: %llu MB (placed in heaps %llu MB); non-heap buffers %llu MB in %llu, textures %llu MB in %llu\n", (unsigned long long)(g_mem_total >> 20), (unsigned long long)(g_placed >> 20),
         (unsigned long long)(g_nh_buf >> 20), (unsigned long long)g_nh_buf_n, (unsigned long long)(g_nh_tex >> 20), (unsigned long long)g_nh_tex_n);
         struct mallinfo mi = mallinfo(); LOG("  malloc in use %zu MB, NSData made %lld MB\n", (size_t)mi.uordblks >> 20, m0_found_data_bytes() >> 20); }
-    bool host = type == g_mt_host || type == g_mt_read;
+    bool host = use != MemoryUse::Image;
+    uint32_t type = host ? g_mt_host : g_mt_local;
+    if (!(r.memoryTypeBits & (1u << type))) type = resource_type(r.memoryTypeBits, use);
     if (r.size >= (256u << 10)) {   // dedicated: can be freed when the resource is released
         VkMemoryAllocateInfo a = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO }; a.allocationSize = r.size; a.memoryTypeIndex = type;
         Mem m = {}; m.own = true; VK(vkAllocateMemory(g_dev, &a, nullptr, &m.m));
@@ -157,7 +164,8 @@ static Mem mem_alloc(VkMemoryRequirements r, uint32_t type) {
         return m;
     }
     for (auto &c : g_chunks) {
-        if (c.type != type) continue;
+        // Keep optimal images and mapped buffers in separate chunks on unified memory.
+        if (c.type != type || (c.map != nullptr) != host) continue;
         VkDeviceSize o = (c.used + r.alignment - 1) / r.alignment * r.alignment;
         if (o + r.size <= c.size) { c.used = o + r.size; return { c.m, o, c.map ? c.map + o : nullptr, false }; }
     }
@@ -265,11 +273,11 @@ static Fmt fmt_of(uint64_t pf) {
 
 // ===================================================================== resources
 struct Buf { VkBuffer b; Mem m; VkDeviceSize len; uint64_t opts; };
-static VkBuffer mkbuf(VkDeviceSize len, VkBufferUsageFlags use, uint32_t type, Mem *out) {
+static VkBuffer mkbuf(VkDeviceSize len, VkBufferUsageFlags use, Mem *out) {
     VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO }; bi.size = len; bi.usage = use;
     VkBuffer b; VK(vkCreateBuffer(g_dev, &bi, nullptr, &b));
     VkMemoryRequirements r; vkGetBufferMemoryRequirements(g_dev, b, &r);
-    *out = mem_alloc(r, type);
+    *out = mem_alloc(r, MemoryUse::Upload);
     VK(vkBindBufferMemory(g_dev, b, out->m, out->off));
     return b;
 }
@@ -280,7 +288,7 @@ static id new_buffer(size_t len, uint64_t opts) {
     Buf *s = new Buf(); s->len = len ? len : 4; s->opts = opts;
     s->b = mkbuf((s->len + 15) & ~15ull, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                  VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT |
-                 VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, g_mt_host, &s->m);
+                 VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, &s->m);
     return mk(C_buffer, s);
 }
 
@@ -355,7 +363,7 @@ static Tex *make_tex(uint64_t pf, uint64_t type, uint64_t w, uint64_t h, uint64_
     if (t_probe) { *t_probe = mr; vkDestroyImage(g_dev, t->img, nullptr); delete t; return nullptr; }
     if (!t_place) { g_nh_tex += mr.size; g_nh_tex_n++; if (mr.size >= (8u << 20)) LOG("non-heap texture %llux%llu fmt %llu usage %#llx: %llu MB\n",
         (unsigned long long)w, (unsigned long long)h, (unsigned long long)pf, (unsigned long long)usage, (unsigned long long)(mr.size >> 20)); }
-    Mem m = mem_alloc(mr, g_mt_local);
+    Mem m = mem_alloc(mr, MemoryUse::Image);
     VK(vkBindImageMemory(g_dev, t->img, m.m, m.off));
     VkImageAspectFlags va = ds ? (t->f.depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_STENCIL_BIT) : VK_IMAGE_ASPECT_COLOR_BIT;
     t->view = mkview(t, view_type(type), t->f.vk, va, 0, (uint32_t)t->mips, 0, ii.arrayLayers, t->f.sw);
@@ -767,7 +775,7 @@ static Slot *slot_get(void) {
     VK(vkAllocateCommandBuffers(g_dev, &ai, &s->cb));
     VkFenceCreateInfo fi = { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO }; VK(vkCreateFence(g_dev, &fi, nullptr, &s->fence));
     s->scratch.len = 4u << 20;
-    s->scratch.b = mkbuf(s->scratch.len, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, g_mt_host, &s->scratch.m);
+    s->scratch.b = mkbuf(s->scratch.len, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, &s->scratch.m);
     s->self = mk(C_cmdbuf, s);
     s->renc = mk(C_renc, nullptr); s->benc = mk(C_benc, s); s->cenc = mk(C_cenc, s);
     static int nslots; LOG("command buffer slot %d created\n", ++nslots);
@@ -885,15 +893,16 @@ static id cmdbuf_new(void) {
     return s->self;
 }
 
-// scratch copy for constant buffers bound at offsets the device cannot use directly (minStorageBufferOffsetAlignment 64)
+// scratch copy for constant buffers bound at offsets the device cannot use directly
 static void bind_info(Slot *s, Buf *b, VkDeviceSize off, VkDescriptorBufferInfo *bi) {
-    if (!b) { Buf *d = X<Buf>(g_dummy_buf); *bi = { d->b, 0, VK_WHOLE_SIZE }; return; }
+    if (!b || off >= b->len) { Buf *d = X<Buf>(g_dummy_buf); *bi = { d->b, 0, VK_WHOLE_SIZE }; return; }
     VkDeviceSize full = ((b->len + 15) & ~15ull);
-    if ((off & 63) == 0) { VkDeviceSize n = full > off ? full - off : 16; if (n > (128u << 20)) n = 128u << 20; *bi = { b->b, off, n }; return; }
-    if (!b->m.map) { ONCE("unaligned constant offset in GPU-only memory: bound aligned down (wrong data)\n"); *bi = { b->b, off & ~63ull, VK_WHOLE_SIZE }; return; }
+    VkDeviceSize mask = g_storage_align - 1;   // Vulkan guarantees a power of two.
+    if ((off & mask) == 0) { VkDeviceSize n = full - off; if (n > (128u << 20)) n = 128u << 20; *bi = { b->b, off, n }; return; }
+    if (!b->m.map) { ONCE("unaligned constant offset in GPU-only memory: bound aligned down (wrong data)\n"); *bi = { b->b, off & ~mask, VK_WHOLE_SIZE }; return; }
     VkDeviceSize n = b->len - off; if (n > 65536) n = 65536;
-    if (s->sused + n + 64 > s->scratch.len) { ONCE("scratch ring full: binding unaligned offset directly (wrong data)\n"); *bi = { b->b, off & ~63ull, VK_WHOLE_SIZE }; return; }
-    VkDeviceSize o = (s->sused + 63) & ~63ull;
+    VkDeviceSize o = (s->sused + mask) & ~mask;
+    if (o + n > s->scratch.len) { ONCE("scratch ring full: bound aligned down (wrong data)\n"); *bi = { b->b, off & ~mask, VK_WHOLE_SIZE }; return; }
     memcpy(s->scratch.m.map + o, b->m.map + off, n);
     s->sused = o + n;
     *bi = { s->scratch.b, o, n };
@@ -1120,10 +1129,10 @@ static id dev_newheap(id, SEL _c, id d) {
     U;
     Heap *hp = new Heap(); hp->size = P(d, "size"); if (!hp->size) hp->size = 1 << 20;
     uint64_t opts = P(d, "resourceOptions", 0), storage = P(d, "storageMode", (opts >> 4) & 15);
-    hp->type = storage == 2 ? g_mt_local : g_mt_read;   // host-visible + cached: the type that also takes optimal images (Adreno: 0x11)
+    hp->type = storage == 2 ? g_mt_local : g_mt_read;   // prefer cached coherent memory for shared heaps
     VkMemoryAllocateInfo a = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO }; a.allocationSize = hp->size; a.memoryTypeIndex = hp->type;
     VK(vkAllocateMemory(g_dev, &a, nullptr, &hp->m));
-    if (hp->type != g_mt_local) VK(vkMapMemory(g_dev, hp->m, 0, VK_WHOLE_SIZE, 0, (void **)&hp->map));
+    if (storage != 2) VK(vkMapMemory(g_dev, hp->m, 0, VK_WHOLE_SIZE, 0, (void **)&hp->map));
     id h = m0_alloc(C_heap); m0_bagset(h, "size", hp->size);   // bag class: its hidden pointer holds the properties
     m0_bagset(h, "m0heap", (uint64_t)(uintptr_t)hp);
     static uint64_t tot; static int n; tot += P(d, "size"); n++;
@@ -1335,7 +1344,7 @@ static void cb_commit(id self, SEL _c) {
             VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO }; bi.size = n; bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
             VkBuffer b; VK(vkCreateBuffer(g_dev, &bi, nullptr, &b));
             VkMemoryRequirements r; vkGetBufferMemoryRequirements(g_dev, b, &r);
-            VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO }; ai.allocationSize = r.size; ai.memoryTypeIndex = g_mt_read;
+            VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO }; ai.allocationSize = r.size; ai.memoryTypeIndex = resource_type(r.memoryTypeBits, MemoryUse::Readback);
             VK(vkAllocateMemory(g_dev, &ai, nullptr, &m.m)); m.off = 0; VK(vkMapMemory(g_dev, m.m, 0, VK_WHOLE_SIZE, 0, (void **)&m.map));
             VK(vkBindBufferMemory(g_dev, b, m.m, 0));
             barrier_img(s->cb, t->img, t->aspect, t->rest, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
