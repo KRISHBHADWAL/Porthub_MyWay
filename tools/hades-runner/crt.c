@@ -1,3 +1,4 @@
+#include <unistd.h>
 #include "shim.h"
 #include <malloc.h>
 #include <errno.h>
@@ -196,7 +197,13 @@ static size_t to_wide(WCHAR16 *out, const char *in, size_t limit)
 }
 static exits_t global_exits;
 static int crt_atexit(void *fn) { return register_exit(&global_exits, fn); }
-void game_over(int code);
+// The player chose Quit in the game. That isn't a failed start, however soon it comes (dev.porthub.bridge.Starts).
+void game_over(int code)
+{
+    const char *starting = getenv("PORTHUB_STARTING");
+    if (!code && starting) unlink(starting);
+    _Exit(code);
+}
 static void guest_exit(int code)
 {
     fprintf(stderr, "[hades] guest exit %d\n", code);

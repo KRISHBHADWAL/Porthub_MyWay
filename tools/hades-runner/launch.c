@@ -1,4 +1,3 @@
-#include <unistd.h>
 #include "shim.h"
 #include "wsi.h"
 
@@ -102,13 +101,7 @@ bx_import_t hades_launch[] = {
     {0}
 };
 
-// The player chose Quit in the game. That isn't a failed start, however soon it comes (dev.porthub.bridge.Starts).
-void game_over(int code)
-{
-    const char *starting = getenv("PORTHUB_STARTING");
-    if (!code && starting) unlink(starting);
-    _Exit(code);
-}
+void game_over(int code);
 
 int launch(pe_image_t *img)
 {
