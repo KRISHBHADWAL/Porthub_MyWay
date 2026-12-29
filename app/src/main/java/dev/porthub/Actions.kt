@@ -1075,7 +1075,7 @@ class Actions(private val ctx: Context) {
     private fun launchSettings(recipe: Recipe, l: LaunchSpec): Pair<Map<String, String>, Map<String, Boolean>> {
         val extras = launchExtras(recipe, l).toMutableMap()
         val flags = launchFlags(l).toMutableMap()
-        s.gameSettings.apply(recipe, extras, flags)
+        s.gameSettings.apply(recipe, extras, flags) { globalTouchSettings().profile() }
         return extras to flags
     }
 

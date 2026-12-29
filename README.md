@@ -247,6 +247,14 @@ embed build.
   storage (see [Recipes](#recipes)). PortHub asks if both copies changed, and backs up what it replaces.
 - **Smarter downloads:** an existing Steam download is checked locally instead of fetched again.
 
+### Shared positions in GameMaker games
+
+For Butterscotch games with action buttons, open **Game settings → Controls → Touch overlay → Shared positions from PortHub**. Edit the shared profile under **Settings → Controller & touch**. Launch from PortHub to apply changes. Remake any home-screen shortcut app to refresh its copy. Choose the original layout to switch back.
+
+Butterscotch still draws its own controls. Each game keeps its actions, keyboard bindings, menu and fast-forward controls. The shared profile supplies positions, sizes and opacity for matching controls. If a button is missing from the profile, it keeps its original placement. A layout chosen in Butterscotch itself takes precedence. VA-11 HALL-A uses a pointer and keeps its existing controls.
+
+For recipes, add `"sharedPositions": {}` to a choice in a controls option for a GameMaker game with a `launch.layout`. For keyboard buttons, name their positions explicitly, for example `"sharedPositions": {"keyboard": {"90": "A", "88": "B"}}`. This keeps Z and X as the actions at those positions.
+
 ## Console ports from your own backups
 
 Console ports are in, but they're not what we're working on right now. The focus is games you can set up straight
