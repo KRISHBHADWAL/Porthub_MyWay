@@ -20,3 +20,12 @@ internal fun heroAction(ready: Readiness, played: Long): HeroAction = when (read
     Readiness.UNKNOWN -> HeroAction.INSTALLED
     Readiness.READY -> if (played > 0) HeroAction.CONTINUE else HeroAction.READY
 }
+
+/** An explicit choice may open a port to finish its own setup. A shortcut cannot consent for the player. */
+internal enum class LaunchChoice { SHORTCUT, PLAY, PLAY_ANYWAY }
+
+internal fun launchAllowed(ready: Readiness, played: Boolean, choice: LaunchChoice): Boolean = when (choice) {
+    LaunchChoice.SHORTCUT -> heroAction(ready, if (played) 1L else 0L).launch
+    LaunchChoice.PLAY -> ready == Readiness.READY || ready == Readiness.UNKNOWN || ready == Readiness.STEPS_LEFT
+    LaunchChoice.PLAY_ANYWAY -> ready == Readiness.UNFINISHED
+}

@@ -26,4 +26,17 @@ class HeroActionTest {
         assertEquals(HeroAction.INSTALLED, heroAction(Readiness.UNKNOWN, 0))
         assertTrue(HeroAction.INSTALLED.launch)
     }
+
+    @Test fun shortcutsNeverChooseAnOverrideOrFirstRunSteps() {
+        for (state in Readiness.entries) {
+            for (played in listOf(false, true)) {
+                assertEquals(state == Readiness.READY || state == Readiness.UNKNOWN ||
+                    (played && state == Readiness.STEPS_LEFT),
+                    launchAllowed(state, played, LaunchChoice.SHORTCUT))
+                assertEquals(state == Readiness.UNFINISHED, launchAllowed(state, played, LaunchChoice.PLAY_ANYWAY))
+                assertEquals(state in listOf(Readiness.READY, Readiness.UNKNOWN, Readiness.STEPS_LEFT),
+                    launchAllowed(state, played, LaunchChoice.PLAY))
+            }
+        }
+    }
 }
