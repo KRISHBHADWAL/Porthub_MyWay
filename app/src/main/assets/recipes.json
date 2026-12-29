@@ -669,6 +669,45 @@
       ]
     },
     {
+      "id": "the-forest-peninsula",
+      "name": "The Forest (Project Peninsula)",
+      "game": "The Forest",
+      "steamAppIds": [
+        242760
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ]
+      },
+      "apk": {
+        "repo": "XHYN-PH/project-peninsula",
+        "tag": "latest",
+        "assetPattern": "^ProjectPeninsula-Android-Lazy-.*\\.apk$",
+        "packageName": "ch.plum.theforest"
+      },
+      "data": {
+        "mode": "shared",
+        "target": "Android/obb/ch.plum.theforest",
+        "include": [
+          "TheForest.exe",
+          "TheForest_Data/**",
+          "UnityPlayer.dll",
+          "*.dll"
+        ],
+        "requiredFiles": [
+          "TheForest.exe",
+          "TheForest_Data/globalgamemanagers",
+          "TheForest_Data/Managed/Assembly-CSharp.dll",
+          "TheForest_Data/Plugins/fmod.dll"
+        ]
+      },
+      "notes": "Project Peninsula reads the 64-bit Windows game from its OBB folder. Android 10+, ARM64 and Vulkan are required. The runtime uses on-device code translation and DXVK. Single player only. Keep saves backed up before switching builds.",
+      "experimental": true,
+      "verified": false
+    },
+    {
       "id": "valdroid",
       "catalogId": "valdroid",
       "name": "Valheim (ValDroid)",
