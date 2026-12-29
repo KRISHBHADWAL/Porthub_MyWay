@@ -68,29 +68,31 @@ static uint32_t resource_type(uint32_t bits, MemoryUse use) {
 }
 
 static void make_dummies(void);
-// False when the player's driver can't be used; with Android's own there's nothing to fall back on.
-static bool vk_open(const std::string &driver) {
-    if (!(driver.empty() ? vk_load_system() : vk_load_driver())) return false;
+static const char *vk_open(const std::string &driver) {
+    if (!(driver.empty() ? vk_load_system() : vk_load_driver())) return "Could not load the Vulkan library";
     VkApplicationInfo ai = { VK_STRUCTURE_TYPE_APPLICATION_INFO }; ai.apiVersion = VK_API_VERSION_1_1; ai.pApplicationName = "h2m0";
     VkInstanceCreateInfo ici = { VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO }; ici.pApplicationInfo = &ai;
     const char *iext[] = { "VK_KHR_surface", "VK_KHR_android_surface" };
     ici.enabledExtensionCount = 2; ici.ppEnabledExtensionNames = iext;
-    if (vkCreateInstance(&ici, nullptr, &g_inst) != VK_SUCCESS) return false;
+    VkInstance instance;
+    VkResult r = vkCreateInstance(&ici, nullptr, &instance);
+    if (r != VK_SUCCESS) { LOG("vkCreateInstance: %d\n", r); return "Could not start Vulkan"; }
+    g_inst = instance;
     uint32_t n = 1;
     VkResult found = vkEnumeratePhysicalDevices(g_inst, &n, &g_pd);
-    if ((found != VK_SUCCESS && found != VK_INCOMPLETE) || !n || !g_pd) return false;
-    if (!driver.empty() && !vk_driver_loaded(driver)) return false;
+    if ((found != VK_SUCCESS && found != VK_INCOMPLETE) || !n || !g_pd) return "No Vulkan device found";
+    if (!driver.empty() && !vk_driver_loaded(driver)) return "Android did not load the selected driver";
     uint32_t nq = 0; vkGetPhysicalDeviceQueueFamilyProperties(g_pd, &nq, nullptr);
-    if (!nq) return false;
+    if (!nq) return "No Vulkan queues";
     std::vector<VkQueueFamilyProperties> qf(nq); vkGetPhysicalDeviceQueueFamilyProperties(g_pd, &nq, qf.data());
     g_qfam = 0;
     while (g_qfam < nq && (!qf[g_qfam].queueCount || !(qf[g_qfam].queueFlags & VK_QUEUE_GRAPHICS_BIT))) ++g_qfam;
-    if (g_qfam == nq) return false;
+    if (g_qfam == nq) return "No graphics queue";
     vkGetPhysicalDeviceMemoryProperties(g_pd, &g_memory);
     g_mt_host = memtype(g_memory, ~0u, MemoryUse::Upload);
     g_mt_read = memtype(g_memory, ~0u, MemoryUse::Readback);
     g_mt_local = memtype(g_memory, ~0u, MemoryUse::Image);
-    if (g_mt_host == ~0u || g_mt_read == ~0u || g_mt_local == ~0u) return false;
+    if (g_mt_host == ~0u || g_mt_read == ~0u || g_mt_local == ~0u) return "No compatible Vulkan memory";
     float prio = 1;
     VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO }; qci.queueFamilyIndex = g_qfam; qci.queueCount = 1; qci.pQueuePriorities = &prio;
     VkPhysicalDeviceFeatures have; vkGetPhysicalDeviceFeatures(g_pd, &have);
@@ -103,21 +105,47 @@ static bool vk_open(const std::string &driver) {
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO }; dci.pNext = &eds;
     dci.queueCreateInfoCount = 1; dci.pQueueCreateInfos = &qci; dci.pEnabledFeatures = &f;
     dci.enabledExtensionCount = 3; dci.ppEnabledExtensionNames = dext;
-    VkResult r = vkCreateDevice(g_pd, &dci, nullptr, &g_dev);
-    if (r != VK_SUCCESS) { LOG("vkCreateDevice: %d\n", r); g_dev = VK_NULL_HANDLE; return false; }
-    return true;
-}
-static void vk_init(void) {
-    if (g_dev) return;
-    std::string driver = vk_driver_path();
-    bool own = !driver.empty() && vk_open(driver);
-    if (!driver.empty()) LOG("graphics driver %s: %s\n", driver.c_str(), own ? "in use" : "can't be used, Android's own instead");
-    if (!own) { g_inst = VK_NULL_HANDLE; g_pd = VK_NULL_HANDLE; if (!vk_open("")) { LOG("no usable Vulkan driver\n"); abort(); } }
-    vkGetDeviceQueue(g_dev, g_qfam, 0, &g_queue);
-#define GP(v, n) v = (decltype(v))vkGetDeviceProcAddr(g_dev, n); if (!v) { LOG("missing %s\n", n); abort(); }
+    r = vkCreateDevice(g_pd, &dci, nullptr, &g_dev);
+    if (r != VK_SUCCESS) { LOG("vkCreateDevice: %d\n", r); g_dev = VK_NULL_HANDLE; return "Could not create the Vulkan device"; }
+#define GP(v, n) v = (decltype(v))vkGetDeviceProcAddr(g_dev, n); if (!v) return "Missing Vulkan command " n
     GP(p_push, "vkCmdPushDescriptorSetKHR"); GP(p_cull, "vkCmdSetCullModeEXT"); GP(p_front, "vkCmdSetFrontFaceEXT");
     GP(p_topo, "vkCmdSetPrimitiveTopologyEXT"); GP(p_dte, "vkCmdSetDepthTestEnableEXT"); GP(p_dwe, "vkCmdSetDepthWriteEnableEXT");
     GP(p_dcmp, "vkCmdSetDepthCompareOpEXT"); GP(p_ste, "vkCmdSetStencilTestEnableEXT"); GP(p_sop, "vkCmdSetStencilOpEXT");
+#undef GP
+    return nullptr;
+}
+
+// Finish with this loader before replacing its entry points with Android's.
+static bool vk_start(const std::string &driver) {
+    const char *error = vk_open(driver);
+    if (!error) return true;
+    LOG("%s: %s\n", driver.empty() ? "Android driver" : "selected driver", error);
+    if (g_dev) vkDestroyDevice(g_dev, nullptr);
+    if (g_inst) vkDestroyInstance(g_inst, nullptr);
+    g_dev = VK_NULL_HANDLE;
+    g_inst = VK_NULL_HANDLE;
+    g_pd = VK_NULL_HANDLE;
+    if (!driver.empty()) {
+        // Starts skips this driver until the player asks to try again.
+        const char *path = getenv("PORTHUB_DRIVER_STATUS");
+        const char *dir = getenv("PORTHUB_DRIVER_DIR");
+        if (path && dir) {
+            if (FILE *f = fopen(path, "w")) {
+                fprintf(f, "state=fallback\ndir=%s\nerror=%s\n", dir, error);
+                fclose(f);
+            }
+        }
+    }
+    return false;
+}
+
+static void vk_init(void) {
+    if (g_dev) return;
+    std::string driver = vk_driver_path();
+    bool own = !driver.empty() && vk_start(driver);
+    if (!own && !vk_start("")) { LOG("no usable Vulkan driver\n"); abort(); }
+    LOG("using %s Vulkan driver\n", own ? "selected" : "Android");
+    vkGetDeviceQueue(g_dev, g_qfam, 0, &g_queue);
     VkPhysicalDeviceProperties p; vkGetPhysicalDeviceProperties(g_pd, &p);
     g_storage_align = p.limits.minStorageBufferOffsetAlignment;
     if (const char *used = own ? getenv("PORTHUB_DRIVER_USED") : nullptr)

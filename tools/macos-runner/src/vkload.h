@@ -27,7 +27,7 @@
     F(vkGetPhysicalDeviceMemoryProperties) F(vkGetPhysicalDeviceProperties) F(vkGetPhysicalDeviceQueueFamilyProperties) \
     F(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) F(vkGetPhysicalDeviceSurfaceFormatsKHR) F(vkGetPhysicalDeviceSurfacePresentModesKHR) \
     F(vkGetPhysicalDeviceSurfaceSupportKHR) F(vkGetSwapchainImagesKHR) F(vkMapMemory) F(vkQueuePresentKHR) F(vkQueueSubmit) \
-    F(vkResetCommandPool) F(vkResetFences) F(vkWaitForFences)
+    F(vkDestroyDevice) F(vkDestroyInstance) F(vkResetCommandPool) F(vkResetFences) F(vkWaitForFences)
 
 #define F(n) static PFN_##n n;
 VK_FUNCTIONS(F)
