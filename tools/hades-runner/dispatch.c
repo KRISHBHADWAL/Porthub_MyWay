@@ -202,6 +202,13 @@ static VkBool32 report(VkDebugReportFlagsEXT flags, VkDebugReportObjectTypeEXT t
     fprintf(stderr, "[vulkan] %s: %s\n", layer, message);
     return VK_FALSE;
 }
+static void drop_report(VkInstance instance, VkDebugReportCallbackEXT report, const VkAllocationCallbacks *guest)
+{
+    (void)guest;
+    PFN_vkDestroyDebugReportCallbackEXT fn = (PFN_vkDestroyDebugReportCallbackEXT)
+        vkGetInstanceProcAddr(instance, "vkDestroyDebugReportCallbackEXT");
+    if (fn) fn(instance, report, NULL);
+}
 static VkResult create_report(VkInstance instance, const VkDebugReportCallbackCreateInfoEXT *in,
                               const VkAllocationCallbacks *guest, VkDebugReportCallbackEXT *out)
 {
@@ -582,7 +589,7 @@ static void drop_swap(VkDevice d, VkSwapchainKHR s, const void *a)
 #define ENTRY(n, f) {{"vulkan-1.dll", #n, (void *)(f), 0}, NULL}
 #define DIRECT(n) ENTRY(n, NULL)
 static struct { bx_import_t im; void *bridge; } commands[] = {
-    ENTRY(vkCreateDebugReportCallbackEXT, create_report),
+    ENTRY(vkCreateDebugReportCallbackEXT, create_report), ENTRY(vkDestroyDebugReportCallbackEXT, drop_report),
     ENTRY(vkGetPhysicalDeviceFeatures2KHR, NULL),
     ENTRY(vkGetPhysicalDeviceProperties2KHR, NULL),
     ENTRY(vkGetPhysicalDeviceMemoryProperties2KHR, NULL),

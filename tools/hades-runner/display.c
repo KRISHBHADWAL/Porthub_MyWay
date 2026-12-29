@@ -1,11 +1,13 @@
 // Win64 display data for a single landscape output. The CLI probe has no
 // Android window. Stop explicitly when the game requests one.
 #include "display.h"
+#include "../macos-runner/src/m0.h"
 #include "shim.h"
 #include <android/log.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/system_properties.h>
+#include <time.h>
 #include <unistd.h>
 
 typedef struct { int left, top, right, bottom; } rect_t;
@@ -111,11 +113,14 @@ void display_render_size(int *width, int *height)
     if (height) *height = render_h;
 }
 
-// From a place on the screen to the same one in the game's picture, which may be smaller.
+// From a place on the screen to the engine's. It measures the mouse in the screen size it asked for when it started, also
+// after the player chose another resolution.
+static int asked_w, asked_h;
+
 void display_to_game(float *x, float *y)
 {
-    *x = *x * render_w / native_w;
-    *y = *y * render_h / native_h;
+    *x = *x * (asked_w ? asked_w : render_w) / native_w;
+    *y = *y * (asked_h ? asked_h : render_h) / native_h;
 }
 
 int display_set_render_size(int width, int height)
@@ -159,6 +164,7 @@ static int enum_modes(const WCHAR16 *device, u32 index, uint8_t *mode)
     if (index == UINT32_MAX || index == UINT32_MAX - 1) {
         w = render_w;
         h = render_h;
+        if (!asked_w) { asked_w = w; asked_h = h; }
     } else if (index < (u32)mode_count) {
         w = mode_w[index];
         h = mode_h[index];
@@ -254,6 +260,58 @@ static u64 call_proc(void *proc, void *hwnd, u32 msg, u64 wp, u64 lp)
 {
     return proc ? bx_call(proc, 4, (u64)hwnd, (u64)msg, wp, lp) : 0;
 }
+// A finger on the game itself is the mouse. The engine learns of it from window messages, on the thread that asks for them.
+// While a controller was used last, a click goes to what that had chosen, until the engine has seen the pointer move. So a
+// finger first arrives a little beside its place, then on it, and only then presses. The engine takes the place from
+// WM_MOUSEMOVE, but only looks at it when WM_INPUT says that the mouse moved, as Windows does for a real one.
+static int mouse_x, mouse_y, moved_x, moved_y;
+
+static u32 raw_input(void *handle, u32 command, void *data, u32 *size, u32 header)
+{
+    struct { u32 type, size; u64 device, wparam; uint16_t flags, unused; u32 buttons, raw_buttons; int32_t x, y; u32 extra; }
+        r = { .size = sizeof r, .x = moved_x, .y = moved_y }; // RAWINPUT of a mouse, moved by x and y
+    _Static_assert(sizeof r == 48, "RAWINPUT");
+    (void)handle; (void)header;
+    if (command != 0x10000003 || !size) return (u32)-1; // RID_INPUT
+    if (!data) { *size = sizeof r; return 0; }
+    u32 n = *size < sizeof r ? *size : sizeof r; // the engine's keyboard asks with less room, and only reads the type
+    memcpy(data, &r, n);
+    return n;
+}
+
+static void mouse(u32 msg, int x, int y, int down)
+{
+    moved_x = x - mouse_x; moved_y = y - mouse_y;
+    mouse_x = x; mouse_y = y;
+    send(&screen, msg, down, (u64)(y & 0xffff) << 16 | (x & 0xffff));
+    if (moved_x || moved_y) send(&screen, 0xff, 0, 1); // WM_INPUT
+}
+
+static void touch_as_mouse(void)
+{
+    enum { STEP_MS = 50, BESIDE = 12 }; // the engine asks for more than 8 pixels at 1080p
+    static enum { IDLE, ARRIVED, ON_IT, PRESSED } step;
+    static u64 since;
+    int down = __atomic_load_n(&m0_pad.touch_down, __ATOMIC_ACQUIRE);
+    if (step == IDLE && !down) return;
+    int x = __atomic_load_n(&m0_pad.touch_x, __ATOMIC_RELAXED), y = __atomic_load_n(&m0_pad.touch_y, __ATOMIC_RELAXED);
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    u64 now = (u64)t.tv_sec * 1000 + (u64)t.tv_nsec / 1000000;
+    if (step == IDLE) {
+        mouse(0x200, x < BESIDE ? x + BESIDE : x - BESIDE, y, 0); // WM_MOUSEMOVE
+        step = ARRIVED;
+        since = now;
+        return;
+    }
+    int passed = now - since >= STEP_MS;
+    if (step == ARRIVED ? passed : x != mouse_x || y != mouse_y) mouse(0x200, x, y, step == PRESSED);
+    if (!passed || (step == PRESSED && down)) return;
+    if (step == ON_IT) mouse(0x201, x, y, 1); // WM_LBUTTONDOWN
+    else if (step == PRESSED) mouse(0x202, x, y, 0); // WM_LBUTTONUP
+    step = step == PRESSED ? IDLE : step + 1;
+    since = now;
+}
 static int peek(void)
 {
     if (!active && wndproc) {
@@ -262,6 +320,7 @@ static int peek(void)
         send(&screen, 6, 1, 0);    // WM_ACTIVATE
         send(&screen, 7, 0, 0);    // WM_SETFOCUS
     }
+    if (wndproc) touch_as_mouse();
     return 0;
 }
 static u64 set_window_pos(void *hwnd, void *after, int x, int y, int cx, int cy, u32 flags)
@@ -298,7 +357,7 @@ static void *window_requested(void)
 #define GDI(n,fn) {"GDI32.dll", #n, (void *)(fn), 0}
 bx_import_t hades_display[] = {
     USER(RegisterClassW, register_window), USER(SetWindowLongPtrA, replace_proc),
-    USER(SendMessageA, send), USER(CallWindowProcA, call_proc), USER(PeekMessageA, peek),
+    USER(SendMessageA, send), USER(CallWindowProcA, call_proc), USER(PeekMessageA, peek), USER(GetRawInputData, raw_input),
     USER(EnumDisplayDevicesW, enum_devices), USER(EnumDisplaySettingsW, enum_modes),
     USER(MonitorFromWindow, primary), USER(MonitorFromPoint, primary),
     USER(GetMonitorInfoA, info_a), USER(GetMonitorInfoW, info_w),

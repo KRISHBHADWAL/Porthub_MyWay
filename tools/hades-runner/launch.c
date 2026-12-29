@@ -1,3 +1,4 @@
+#include <unistd.h>
 #include "shim.h"
 #include "wsi.h"
 
@@ -101,6 +102,14 @@ bx_import_t hades_launch[] = {
     {0}
 };
 
+// The player chose Quit in the game. That isn't a failed start, however soon it comes (dev.porthub.bridge.Starts).
+void game_over(int code)
+{
+    const char *starting = getenv("PORTHUB_STARTING");
+    if (!code && starting) unlink(starting);
+    _Exit(code);
+}
+
 int launch(pe_image_t *img)
 {
     pe_image_t exe = {0};
@@ -115,5 +124,6 @@ int launch(pe_image_t *img)
     fprintf(stderr, "[hades] entering Hades.exe\n");
     u32 code = bx_call(exe.base + exe.entry_rva, 0);
     fprintf(stderr, "[hades] exe returned %u\n", code);
+    if (!code) game_over(0);
     return 9; // A game boot needs a real window and a running event loop.
 }

@@ -196,10 +196,11 @@ static size_t to_wide(WCHAR16 *out, const char *in, size_t limit)
 }
 static exits_t global_exits;
 static int crt_atexit(void *fn) { return register_exit(&global_exits, fn); }
+void game_over(int code);
 static void guest_exit(int code)
 {
-    fprintf(stderr, "[hades] guest exit %d before game loop\n", code);
-    _Exit(9);
+    fprintf(stderr, "[hades] guest exit %d\n", code);
+    game_over(code);
 }
 static char **initial_env(void)
 {

@@ -264,7 +264,7 @@ JNIEXPORT void JNICALL Java_dev_porthub_hadesprobe_GameActivity_nativeTouch(JNIE
     display_to_game(&x, &y);
     __atomic_store_n(&m0_pad.touch_x, (int)x, __ATOMIC_RELAXED);
     __atomic_store_n(&m0_pad.touch_y, (int)y, __ATOMIC_RELAXED);
-    __atomic_store_n(&m0_pad.touch_down, down && !g_suspended ? 1 : 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&m0_pad.touch_down, down && !g_suspended ? 1 : 0, __ATOMIC_RELEASE);
 }
 
 JNIEXPORT void JNICALL Java_dev_porthub_hadesprobe_GameActivity_nativeSuspend(JNIEnv *e, jclass c, jboolean on)
