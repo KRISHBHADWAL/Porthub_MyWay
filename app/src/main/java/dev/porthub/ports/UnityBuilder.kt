@@ -47,6 +47,8 @@ class UnityBuilder(
     private val steamId: () -> Long? = { null },
     /** Which PortHub the game's app answers ([PortBridge.hostProperties]). */
     private val hostProperties: () -> String = { "" },
+    /** Whether the device reads desktop textures (DXT). Null: not known. */
+    private val desktopTextures: () -> Boolean? = { null },
 ) {
     private val tool get() = File(context.applicationInfo.nativeLibraryDir, "libunityprep.so")
     private val shaderTool get() = File(context.applicationInfo.nativeLibraryDir, "libshaderxlat.so")
@@ -220,6 +222,8 @@ class UnityBuilder(
                 val (inAa, inData) = spec.gles3.partition { it.startsWith("aa/") }
                 if (spec.gles3.isNotEmpty()) convertShaders(gles3Files(data, inData) + gles3Files(assets, inAa), File(work, "shaders"), "Converting the game's shaders", progress)
 
+                if (spec.convertTextures && desktopTextures() != true) convertTextures(data, progress)
+
                 progress(null, "Copying the game's code")
                 val assembly = File(game.parentFile, "GameAssembly.dll")
                 check(assembly.isFile) { "GameAssembly.dll not found next to ${spec.dataDir}: not an IL2CPP build" }
@@ -324,6 +328,19 @@ class UnityBuilder(
             }
         }
         work.deleteRecursively()
+    }
+
+    /** [UnitySpec.convertTextures]: rewrites the DXT and BC7 textures of the game's data as ETC2, at the same size, in place. */
+    private suspend fun convertTextures(data: File, progress: (Float?, String) -> Unit) {
+        // The level files hold no textures of their own; the .resS files are found by the patcher.
+        val files = data.listFiles { f -> f.isFile && f.extension == "assets" }.orEmpty().sortedBy { it.name }
+        if (files.isEmpty()) return
+        val label = "Converting the game's textures for this device"
+        val fileLine = Regex("""^file (\d+) of (\d+)""")
+        progress(0f, label)
+        run("textures", *files.map { it.path }.toTypedArray()) { line ->
+            fileLine.find(line)?.let { m -> progress((m.groupValues[1].toFloat() - 1) / m.groupValues[2].toFloat(), label) }
+        }
     }
 
     /**

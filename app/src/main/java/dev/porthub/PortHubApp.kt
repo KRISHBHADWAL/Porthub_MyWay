@@ -267,7 +267,8 @@ class Services(app: Application) {
         device.profile.value.let { community.about(recipe.id, it.model, it.gpu, actions.playRelease(recipe)) }
     val journal = dev.porthub.setup.SetupJournal(java.io.File(app.filesDir, "setup"))
     val icons = dev.porthub.ports.GameIcon(steam, http, java.io.File(app.filesDir, "icons"))
-    val unityBuilder = dev.porthub.ports.UnityBuilder(app, unityPlayer, unityClassLibs, placer, icons, steamId = { steam.steamId64() }, hostProperties = bridge::hostProperties)
+    val unityBuilder = dev.porthub.ports.UnityBuilder(app, unityPlayer, unityClassLibs, placer, icons, steamId = { steam.steamId64() }, hostProperties = bridge::hostProperties,
+        desktopTextures = { device.profile.value.reads("BC3") })
     val desktopBuilder = dev.porthub.ports.DesktopBuilder(app, unityBuilder, placer, icons, hostProperties = bridge::hostProperties)
     val godotBuilder = dev.porthub.ports.GodotBuilder(app, unityBuilder, placer, icons, hostProperties = bridge::hostProperties)
     val homeApps = dev.porthub.ports.HomeApps(app, unityBuilder, icons)

@@ -5751,6 +5751,7 @@
           "Resources/unity_builtin_extra",
           "aa/StandaloneWindows64/*.bundle"
         ],
+        "convertTextures": true,
         "streaming": false,
         "unityArgs": "-force-gles30",
         "il2cpp": {

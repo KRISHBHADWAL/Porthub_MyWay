@@ -1158,6 +1158,6 @@ Step 1 of the Mali and Exynos plan. The Vulkan version says little: a Mali-G68 h
 
 Mali-G68, Android 13, by touch. Boneraiser Minions, Gravity Circuit, Rakuen, Overlooting and Axiom Verge start, play sound and run at their normal speed. Megabonk runs at 28-30 fps.
 - **Fixed:** the IL2CPP loader put a freed environment array back after Box64's start-up. Mali's driver calls `getenv` from the render thread, so Megabonk crashed in 3 of 5 starts. `env_pin` now runs before `bx_init`: 6 of 6 starts work. Games built earlier need "Build again".
-- **Open:** Mali has no BC textures. Megabonk's DXT1 and DXT5 textures (303) are black, RGBA32 ones are fine. Set up would have to convert them.
+- **Fixed:** Mali has no BC textures, and Unity 2023's player shows them black (older players unpack them). Set up now turns Megabonk's 306 DXT1, DXT5 and BC7 textures into ETC2 when the driver doesn't read BC3 (`convertTextures`). Same size in memory, about 41 dB on average. Six crunched reflection or sky cubemaps stay as they are. A run in the Forest looks right, at 38 fps.
 - **Open, LÖVE player:** opening a game from its icon while it's in the background ends on the home screen.
 - **Open, GameMaker player:** landscape games are cut off when the phone is upright.
