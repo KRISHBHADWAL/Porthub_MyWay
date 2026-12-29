@@ -117,6 +117,10 @@ class Actions(private val ctx: Context) {
     fun isoKey(recipe: Recipe) = "iso:${recipe.id}"
     fun cloudKey(game: LibraryGame) = "cloud:${game.key}"
     fun deleteKey(game: LibraryGame) = "delete:${game.key}"
+
+    /** Whether [game] can't be started now: its saves are syncing, its files are being deleted, or one of [recipes] is being set up. */
+    fun launchBusy(game: LibraryGame, recipes: List<Recipe>, state: Map<String, JobState> = s.jobs.state.value): Boolean =
+        (listOf(cloudKey(game), deleteKey(game)) + recipes.map(::setupKey)).any { state[it]?.running == true }
     private fun deleting(jobs: Map<String, JobState>) = jobs.any { (key, job) -> job.running && key.startsWith("delete:") }
 
     private fun hadesSaves() = HadesSaves(ctx, s.bridge, s.unityBuilder.signingCertificate())
@@ -790,6 +794,7 @@ class Actions(private val ctx: Context) {
      * graphics driver, and mods off. The settings stay as they are, and so do the game's files and saves. Says in an exception why it can't.
      */
     suspend fun startSafe(recipe: Recipe, game: LibraryGame) {
+        check(!launchBusy(game, listOf(recipe))) { "Wait for the current task to finish." }
         val pkg = recipe.bridgePackage
         if (pkg != null) {
             val status = portStatus(recipe)

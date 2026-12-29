@@ -60,6 +60,8 @@ internal enum class GamePage(val title: String) {
         val tabs = listOf(LAUNCH, DETAILS, STORAGE)
         /** The tab the next game page starts on, when it isn't the first (the list of what takes space opens Storage). */
         var next: GamePage? = null
+        /** The installer the next game page is about, by recipe id: the one Discover's filters matched. */
+        var installer: String? = null
     }
 }
 
@@ -95,8 +97,7 @@ internal fun LaunchLayout(
 ) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
     val wide = maxWidth >= 600.dp && maxWidth > maxHeight
     val upright = !wide && maxHeight > maxWidth
-    // With the action at the bottom, a tall screen has the room for the whole art.
-    val beside = maxWidth >= 360.dp && LocalDensity.current.fontScale <= 1.3f && (compact || !upright || maxHeight < 620.dp)
+    val large = LocalDensity.current.fontScale > 1.3f
     // However much there is to say above the button, half the screen is left to the page.
     val reach = maxHeight * 0.5f
     val big = if (compact) 22.sp else 26.sp
@@ -123,19 +124,23 @@ internal fun LaunchLayout(
         ) {
             val shape = Modifier.aspectRatio(616f / 353f).clip(Corner)
             val apart = Arrangement.spacedBy(20.dp)
-            if (wide && compact && LocalDensity.current.fontScale <= 1.3f) Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
+            if (wide && compact && !large) Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
                 art(Modifier.weight(0.2f).then(shape))
                 words(Modifier.weight(0.38f), false)
                 Column(Modifier.weight(0.42f), Arrangement.spacedBy(6.dp), content = action)
             } else if (wide) Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
-                art(Modifier.width(166.dp).height(116.dp).clip(Corner))
-                words(Modifier.weight(1f), true)
-            } else if (beside) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    art(Modifier.width(105.dp).height(108.dp).clip(Corner))
-                    words(Modifier.weight(1f), false)
+                // Large text needs more of the width, so the art gives some up.
+                val share = if (large) 0.3f else 0.42f
+                art(Modifier.weight(share).then(shape))
+                words(Modifier.weight(1f - share), true)
+            } else if (compact && !large) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    art(Modifier.weight(0.4f).then(shape))
+                    words(Modifier.weight(0.6f), !upright)
                 }
-                if (!upright) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), content = action)
+            } else if (compact) {
+                art(Modifier.fillMaxWidth(0.4f).then(shape))
+                words(Modifier.fillMaxWidth(), !upright)
             } else {
                 art(Modifier.fillMaxWidth().then(shape))
                 words(Modifier.fillMaxWidth(), !upright)

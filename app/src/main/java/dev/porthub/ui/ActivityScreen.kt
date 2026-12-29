@@ -144,7 +144,10 @@ internal fun tasks(
     val recent = records.values.filter { it.status == SetupStatus.DONE && jobs["setup:${it.recipe}"]?.running != true }.sortedByDescending { it.updatedAt }.mapNotNull { r ->
         val (game, recipe) = of(r.recipe) ?: return@mapNotNull null
         when (ready(game, recipe)) {
-            Readiness.READY -> Task(game.name, "Installation complete", game, play = { actions.launchPort(recipe, game) })
+            Readiness.READY -> Task(game.name, "Installation complete", game, play = {
+                // A save sync or a new setup may have begun since the list was made, or the app may be gone.
+                if (!actions.launchBusy(game, listOf(recipe)) && ready(game, recipe) == Readiness.READY) actions.launchPort(recipe, game)
+            }.takeIf { !actions.launchBusy(game, listOf(recipe), jobs) })
             Readiness.STEPS_LEFT -> Task(game.name, "Installed. The port may ask for a step or two", game)
             else -> null
         }

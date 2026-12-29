@@ -122,10 +122,10 @@ internal fun AddGamesButton(modifier: Modifier = Modifier, onClick: () -> Unit) 
 
 /** The two things to do when there's nothing here yet. */
 @Composable
-internal fun StartButtons(modifier: Modifier, add: () -> Unit, browse: () -> Unit, addLabel: String = "Add games", browseLabel: String = "Browse ports", first: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(8.dp)) {
-    PrimaryButton(addLabel, first.weight(1f), icon = Icons.Outlined.Add, onClick = add)
+internal fun StartButtons(modifier: Modifier, add: () -> Unit, browse: () -> Unit, addLabel: String = "Add games", browseLabel: String = "Browse ports", first: Modifier = Modifier) = Row(modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+    PrimaryButton(addLabel, first.weight(1f).fillMaxHeight(), icon = Icons.Outlined.Add, onClick = add)
     OutlinedButton(
-        browse, Modifier.weight(1f).heightIn(min = Dim.primary).focusRing(RoundedCornerShape(14.dp)).padding(4.dp), shape = RoundedCornerShape(10.dp),
+        browse, Modifier.weight(1f).fillMaxHeight().heightIn(min = Dim.primary).focusRing(RoundedCornerShape(14.dp)).padding(4.dp), shape = RoundedCornerShape(10.dp),
         contentPadding = PaddingValues(horizontal = 10.dp),
     ) { Text(browseLabel, textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontWeight = FontWeight.SemiBold) }
 }

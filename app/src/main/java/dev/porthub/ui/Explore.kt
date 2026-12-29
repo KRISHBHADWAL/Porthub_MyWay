@@ -24,6 +24,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.porthub.PortHubApp
 import dev.porthub.StepOverlay
@@ -41,11 +42,14 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun PageTitle(title: String, rail: Boolean, menu: () -> Unit, back: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (back != null) IconButton(onClick = back, modifier = Modifier.focusRing()) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
-        else if (!rail) IconButton(onClick = menu, modifier = Modifier.focusRing()) { Icon(Icons.Outlined.Menu, "Navigation") }
-        Text(title, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.headlineSmall)
-        actions()
+    // Large text: what's beside the title goes below it.
+    FlowRow(Modifier.fillMaxWidth().heightIn(min = 56.dp), Arrangement.SpaceBetween, Arrangement.Center, Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (back != null) IconButton(onClick = back, modifier = Modifier.focusRing()) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+            else if (!rail) IconButton(onClick = menu, modifier = Modifier.focusRing()) { Icon(Icons.Outlined.Menu, "Navigation") }
+            Text(title, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.headlineSmall)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
@@ -63,6 +67,9 @@ internal enum class Refinement(val label: String) {
     OWNED("In library"), EASY("1-Click"), PAD("Handheld friendly"), TOUCH("Touch friendly"),
     NATIVE("Native games"), FILES("Use my PC files"), DEVICE("For this device"), TESTED("Tested by PortHub")
 }
+
+/** How the ports fit this device, kept for when Discover is opened again. */
+private var lastFits: Pair<Any?, Map<Recipe, Fit>>? = null
 
 private fun Fit?.recommended() = this == Fit.TESTED || this == Fit.MEETS
 
@@ -112,14 +119,15 @@ internal fun DiscoverScreen(games: List<Shown>, rail: Boolean, menu: () -> Unit,
     val active = filters.filter { it in available }
     // Match all requirements on one installer. Keep this independent of the text query.
     val profile by s.device.profile.collectAsStateWithLifecycle()
-    var matchesByRecipe by remember(games, profile) { mutableStateOf<Map<Recipe, Fit>?>(null) }
+    // The last answer stays up while the next is worked out, so the page doesn't jump.
+    var matchesByRecipe by remember(profile) { mutableStateOf(lastFits?.takeIf { it.first == profile }?.second) }
     val fits = matchesByRecipe.orEmpty()
     LaunchedEffect(games, profile) {
         matchesByRecipe = withContext(Dispatchers.Default) {
             games.flatMap { it.row.installable }.distinct().associateWith {
                 CompatibilityResolver.check(it, profile, s.device.rules).fit
             }
-        }
+        }.also { lastFits = profile to it }
     }
     val requirements = when (shelf) {
         Shelf.NATIVE -> listOf(Refinement.NATIVE)
@@ -185,10 +193,14 @@ internal fun DiscoverScreen(games: List<Shown>, rail: Boolean, menu: () -> Unit,
     }
     // A touch doesn't move the focus, so the chosen filter is scrolled to by itself.
     val chip = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var chipSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }
     LaunchedEffect(searching, shelf, active) {
         if (searching) search.requestFocus() else current.requestFocus()
-        withFrameNanos { }
-        chip.bringIntoView()
+        // The row has to be laid out first, or there's nothing to scroll.
+        repeat(3) { withFrameNanos { } }
+        // Clear of the fade at the row's edges too.
+        chip.bringIntoView(androidx.compose.ui.geometry.Rect(-edge, 0f, chipSize.width + edge, chipSize.height.toFloat()))
     }
     LaunchedEffect(last, results) {
         val index = results.indexOfFirst { it.game.key == last }
@@ -220,13 +232,13 @@ internal fun DiscoverScreen(games: List<Shown>, rail: Boolean, menu: () -> Unit,
                 FilterChip(selected = active.isNotEmpty(), onClick = { refining = true },
                     label = { Text(if (active.isEmpty()) "Filters" else "Filters · ${active.size}") },
                     leadingIcon = { Icon(Icons.Outlined.Tune, null) },
-                    modifier = Modifier.then(if (active.isNotEmpty()) Modifier.focusRequester(current).bringIntoViewRequester(chip) else Modifier)
+                    modifier = Modifier.then(if (active.isNotEmpty()) Modifier.focusRequester(current).bringIntoViewRequester(chip).onSizeChanged { chipSize = it } else Modifier)
                         .focusRing().padding(horizontal = 4.dp))
                 shelves.forEach { item ->
                     FilterChip(selected = active.isEmpty() && shelf == item, onClick = { select(item) }, label = { Text(item.label) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary),
-                        modifier = Modifier.then(if (active.isEmpty() && shelf == item) Modifier.focusRequester(current).bringIntoViewRequester(chip) else Modifier)
+                        modifier = Modifier.then(if (active.isEmpty() && shelf == item) Modifier.focusRequester(current).bringIntoViewRequester(chip).onSizeChanged { chipSize = it } else Modifier)
                             .focusRing().padding(horizontal = 4.dp))
                 }
             }
@@ -260,7 +272,7 @@ internal fun DiscoverScreen(games: List<Shown>, rail: Boolean, menu: () -> Unit,
                     val level = if (match == null) item.row.level else SetupLevel.of(match, s.backups.inputFor(match))
                     Column(Modifier.then(if (last == game.key) Modifier.focusRequester(card) else Modifier)
                         .focusRing().padding(3.dp).clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surface).clickable { last = game.key; open(game.key) }) {
+                        .background(MaterialTheme.colorScheme.surface).clickable { last = game.key; dev.porthub.ui.GamePage.installer = match?.id; open(game.key) }) {
                         Cover(game, Modifier.fillMaxWidth().aspectRatio(2.14f))
                         Column(Modifier.padding(9.dp)) {
                             Text(game.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
@@ -327,10 +339,11 @@ private fun DiscoverFront(
         Box(side) {
             PageTitle("Discover", rail, menu) {
                 if (!welcome) AddGamesButton(Modifier.focusRequester(first), add)
+                Spacer(Modifier.width(6.dp))
                 IconButton(onClick = search, modifier = Modifier.focusRing()) { Icon(Icons.Outlined.Search, "Search ports") }
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(scroll).then(side).padding(bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(scroll).then(side).padding(top = RingTop, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
             if (welcome) Column(Modifier.fillMaxWidth().background(PanelColors.panel, Corner).padding(14.dp), Arrangement.spacedBy(8.dp)) {
                 Text("Bring your games to Android", style = MaterialTheme.typography.titleLarge)
                 Text("From a store, or from files you already have.", style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle)
@@ -445,7 +458,7 @@ internal fun SettingsScreen(rail: Boolean, menu: () -> Unit, back: () -> Unit, a
         Column(Modifier.weight(1f).padding(horizontal = if (rail) Dim.gutter else 16.dp)) {
             PageTitle(page.title, rail, menu, ::leave)
             Column(
-                Modifier.widthIn(max = Dim.column).fillMaxWidth().verticalScroll(if (page == SettingsPage.MAIN) scroll else sub).padding(bottom = 16.dp)
+                Modifier.widthIn(max = Dim.column).fillMaxWidth().verticalScroll(if (page == SettingsPage.MAIN) scroll else sub).padding(top = RingTop, bottom = 16.dp)
                     .then(if (page == SettingsPage.MAIN) Modifier else Modifier.focusRequester(inner).focusGroup()),
                 Arrangement.spacedBy(if (page == SettingsPage.MAIN) 4.dp else 10.dp),
             ) {

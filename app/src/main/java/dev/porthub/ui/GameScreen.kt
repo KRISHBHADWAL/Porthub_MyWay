@@ -334,7 +334,7 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
     val rootFocus = remember { FocusRequester() }
     var manage by remember { mutableStateOf(false) }
     var page by rememberSaveable(gameKey) { mutableStateOf(GamePage.next ?: GamePage.LAUNCH) }
-    LaunchedEffect(gameKey) { GamePage.next = null }
+    LaunchedEffect(gameKey) { GamePage.next = null; GamePage.installer = null }
     val pageEntry = remember { FocusRequester() }
     // Changing tabs leaves the D-pad where it is.
     LaunchedEffect(gameKey, if (page in GamePage.tabs) GamePage.LAUNCH else page) {
@@ -354,7 +354,7 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
     val allCopies by s.copies.collectAsStateWithLifecycle()
     val copies = listOf(gameKey) + allCopies[gameKey].orEmpty().filter { it != gameKey }
     // Play starts one port: the one chosen under Installers, or the first that's installed.
-    var chosen by rememberSaveable(gameKey) { mutableStateOf(copies.firstNotNullOfOrNull(s.shelf::port)) }
+    var chosen by rememberSaveable(gameKey) { mutableStateOf(GamePage.installer ?: copies.firstNotNullOfOrNull(s.shelf::port)) }
     LaunchedEffect(working) { if (!working) s.shelf.port(gameKey)?.let { chosen = it } }
     val selected = installedRecipes.firstOrNull { it.id == chosen } ?: installedRecipes.firstOrNull()
     val port = selected ?: recipes.firstOrNull { it.id == chosen && it.unavailable == null } ?: bestRecipe ?: recipes.firstOrNull()
@@ -382,14 +382,11 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
     val hold by s.work.hold.collectAsStateWithLifecycle()
     val paused = port != null && journal[port.id]?.status == SetupStatus.PAUSED
     val played = copies.any { s.history.lastPlayed(it) > 0 }
-    fun launchBusy(state: Map<String, JobState>) =
-        state[actions.cloudKey(game)]?.running == true || state[actions.deleteKey(game)]?.running == true ||
-            recipes.any { state[actions.setupKey(it)]?.running == true }
     val showSource = game.isUnowned && port != null && (!takesFolder(port) || selected == null && gameKey !in ownFolders)
-    val idle = selected != null && !showSource && !launchBusy(jobs)
+    val idle = selected != null && !showSource && !actions.launchBusy(game, recipes, jobs)
     val shortcut = idle && launchAllowed(check.ready, played, LaunchChoice.SHORTCUT)
     fun play(r: Recipe, choice: LaunchChoice) {
-        if (!idle || launchBusy(s.jobs.state.value)) return
+        if (!idle || actions.launchBusy(game, recipes)) return
         val now = actions.readiness(game, r)
         if (now != check.ready || !launchAllowed(now, played, choice)) {
             tick++
@@ -417,7 +414,7 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
         val saves = jobs[actions.cloudKey(game)]
         // How much setting up takes, until it's done.
         if (selected == null && view == null) port?.let { p ->
-            Row(Modifier.padding(horizontal = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            FlowRow(Modifier.padding(horizontal = 4.dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                 SetupLevel.of(p, if (game.store == dev.porthub.store.Store.BACKUP) s.backups.inputFor(p) else null)?.let { LevelPill(it) }
                 if (!p.verified) UnverifiedPill()
                 if (takesFolder(p)) FilesPill(p)
@@ -807,7 +804,7 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
                     LaunchLayout(
                         { StoreArt(game, it) }, game.name, status, listOfNotNull(about?.genre?.replaceFirstChar { it.uppercase() }, about?.publisher).joinToString(" · "),
                         page, { page = it }, page != GamePage.LAUNCH && view == null, action,
-                        marks = { SourceMarks(game, port?.takeIf { it.needsGameFiles }, PanelColors.subtle); port?.let { RunnerMark(it, PanelColors.subtle); if (it.supportsMods) ModsPill() } },
+                        marks = { SourceMarks(game, port?.takeIf { it.needsGameFiles }, PanelColors.subtle); port?.let { if (!sameMark(game, it)) RunnerMark(it, PanelColors.subtle); if (it.supportsMods) ModsPill() } },
                         stores = { StoreLinksRow(remember(game, recipes) { s.storeLinks.of(game, recipes) }) },
                     ) { when (page) { GamePage.DETAILS -> details(); GamePage.STORAGE -> storage(); else -> overview() } }
                 } else Column(
