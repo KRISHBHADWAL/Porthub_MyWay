@@ -767,8 +767,12 @@ class Actions(private val ctx: Context) {
 
     fun readiness(game: LibraryGame, recipe: Recipe): Readiness = Readiness.of(
         s.journal[recipe.id], s.installer.signer(s.installer.knownPackage(recipe)),
-        placing = sharedTarget(game, recipe)?.let { s.files.placing(it) } != null, automatic = recipe.automatic,
+        placing = sharedTarget(game, recipe)?.let { s.files.placing(it) } != null || filesGone(recipe), automatic = recipe.automatic,
     )
+
+    /** One of PortHub's own runners plays the game from its folder, and the game isn't there any more. */
+    fun filesGone(recipe: Recipe): Boolean = s.placer.hasAllFilesAccess() &&
+        (recipe.desktop?.let { !s.desktopBuilder.hasGame(it) } ?: (recipe.godot != null && !s.godotBuilder.hasGame(recipe)))
 
     /** What the game's own app says about itself; null when it has no bridge ([PortBridge]). Only apps PortHub built are asked. */
     suspend fun portStatus(recipe: Recipe): PortStatus? {
@@ -817,6 +821,7 @@ class Actions(private val ctx: Context) {
     // The touch controls belong to PortHub, not to each game: one global layout, kept here and delivered to a
     // game's app when it is opened. Edits made in a game's own quick menu are adopted back here afterwards.
     private val globalTouch = GlobalTouch(ctx)
+    private val touchLock = kotlinx.coroutines.sync.Mutex()
     @Volatile private var pendingTouchRecipe: Recipe? = null
     @Volatile private var touchAdoptRunning = false
 
@@ -832,31 +837,33 @@ class Actions(private val ctx: Context) {
      * Null, with nothing changed, while the game is open or when its app doesn't answer.
      */
     suspend fun syncTouchFor(recipe: Recipe): dev.porthub.touch.TouchSettings? {
-        val pkg = recipe.bridgePackage?.takeIf { recipe.touch } ?: return null
-        val cert = s.unityBuilder.signingCertificate() ?: return null
-        val status = s.bridge.status(pkg, cert) ?: return null
-        if (status.running == true) return null
-        val global = globalTouchSettings()
-        val local = s.bridge.touch(pkg, cert) ?: return global
-        val localJson = local.toJson()
-        val globalJson = global.toJson()
-        val isCustom = globalTouch.custom(pkg)
-        when (GlobalTouchSync.decide(localJson, globalTouch.lastSynced(pkg), globalJson, standardTouch, isCustom)) {
-            GlobalTouchSync.Action.NONE -> {
-                globalTouch.markSynced(pkg, localJson)
-                if (isCustom && localJson == globalJson) globalTouch.setCustom(pkg, false)
-            }
-            GlobalTouchSync.Action.KEEP_LOCAL -> {
-                globalTouch.setCustom(pkg, true)
-                globalTouch.markSynced(pkg, localJson)
-            }
-            GlobalTouchSync.Action.PUSH_GLOBAL ->
-                if (s.bridge.touch(pkg, cert, global) != null) {
-                    globalTouch.setCustom(pkg, false)
-                    globalTouch.markSynced(pkg, globalJson)
+        return touchLock.withLock {
+            val pkg = recipe.bridgePackage?.takeIf { recipe.touch } ?: return null
+            val cert = s.unityBuilder.signingCertificate() ?: return null
+            val status = s.bridge.status(pkg, cert) ?: return null
+            if (status.running == true) return null
+            val global = globalTouchSettings()
+            val local = s.bridge.touch(pkg, cert) ?: return null
+            val localJson = local.toJson()
+            val globalJson = global.toJson()
+            val isCustom = globalTouch.custom(pkg)
+            when (GlobalTouchSync.decide(localJson, globalTouch.lastSynced(pkg), globalJson, standardTouch, isCustom)) {
+                GlobalTouchSync.Action.NONE -> {
+                    globalTouch.markSynced(pkg, localJson)
+                    if (isCustom && localJson == globalJson) globalTouch.setCustom(pkg, false)
                 }
+                GlobalTouchSync.Action.KEEP_LOCAL -> {
+                    globalTouch.setCustom(pkg, true)
+                    globalTouch.markSynced(pkg, localJson)
+                }
+                GlobalTouchSync.Action.PUSH_GLOBAL ->
+                    if (s.bridge.touch(pkg, cert, global) != null) {
+                        globalTouch.setCustom(pkg, false)
+                        globalTouch.markSynced(pkg, globalJson)
+                    }
+            }
+            globalTouch.load()
         }
-        return globalTouch.load()
     }
 
     /** Whether [recipe]'s game has a layout of its own. */
@@ -868,26 +875,32 @@ class Actions(private val ctx: Context) {
 
     /** Saves a layout for [recipe]'s game alone, unless it's the shared one. Null when it worked, else what to tell the player. */
     suspend fun saveGameTouch(recipe: Recipe, settings: dev.porthub.touch.TouchSettings): String? {
-        val pkg = recipe.bridgePackage?.takeIf { recipe.touch } ?: return null
-        val cert = s.unityBuilder.signingCertificate() ?: return "The game's app didn't answer."
-        val saved = s.bridge.touch(pkg, cert, settings) ?: return "The game's app didn't take the changes."
-        val json = saved.toJson()
-        val custom = json != globalTouchSettings().toJson()
-        globalTouch.setCustom(pkg, custom)
-        globalTouch.markSynced(pkg, json)
-        return null
+        return touchLock.withLock {
+            val pkg = recipe.bridgePackage?.takeIf { recipe.touch } ?: return null
+            val cert = s.unityBuilder.signingCertificate() ?: return "The game's app didn't answer."
+            if (s.bridge.status(pkg, cert)?.running == true) return "The game is open. Quit it first, or use the PortHub button in the game."
+            val saved = s.bridge.touch(pkg, cert, settings) ?: return "The game's app didn't take the changes."
+            val json = saved.toJson()
+            val custom = json != globalTouchSettings().toJson()
+            globalTouch.setCustom(pkg, custom)
+            globalTouch.markSynced(pkg, json)
+            null
+        }
     }
 
     /** Makes [recipe]'s game use the shared layout again. */
     suspend fun useGlobalTouch(recipe: Recipe): Boolean {
-        val pkg = recipe.bridgePackage?.takeIf { recipe.touch } ?: return false
-        val cert = s.unityBuilder.signingCertificate() ?: return false
-        val global = globalTouchSettings()
-        val json = global.toJson()
-        if (s.bridge.touch(pkg, cert, global) == null) return false
-        globalTouch.setCustom(pkg, false)
-        globalTouch.markSynced(pkg, json)
-        return true
+        return touchLock.withLock {
+            val pkg = recipe.bridgePackage?.takeIf { recipe.touch } ?: return false
+            val cert = s.unityBuilder.signingCertificate() ?: return false
+            if (s.bridge.status(pkg, cert)?.running == true) return false
+            val global = globalTouchSettings()
+            val json = global.toJson()
+            if (s.bridge.touch(pkg, cert, global) == null) return false
+            globalTouch.setCustom(pkg, false)
+            globalTouch.markSynced(pkg, json)
+            true
+        }
     }
 
     /** Gives every installed game with touch controls the shared layout. One that's open gets it the next time it starts. */
@@ -899,7 +912,7 @@ class Actions(private val ctx: Context) {
 
     /** Saves the shared layout and gives it to the games. Null when it worked, else what to tell the player. */
     suspend fun saveGlobalTouch(settings: dev.porthub.touch.TouchSettings): String? {
-        if (!globalTouch.save(settings)) return "The layout couldn't be saved."
+        if (!touchLock.withLock { globalTouch.save(settings) }) return "The layout couldn't be saved."
         syncAllTouch()
         return null
     }
@@ -910,7 +923,7 @@ class Actions(private val ctx: Context) {
         if (touchAdoptRunning) return
         touchAdoptRunning = true
         s.appScope.launch {
-            try { if (syncTouchFor(recipe) != null) pendingTouchRecipe = null }
+            try { if (syncTouchFor(recipe) != null && pendingTouchRecipe === recipe) pendingTouchRecipe = null }
             catch (_: Throwable) { }
             finally { touchAdoptRunning = false }
         }

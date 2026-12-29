@@ -103,12 +103,9 @@ internal fun TouchSetting(recipe: Recipe, installed: Boolean, status: Result<Por
                 )
                 key(settings) {
                     TouchEditor(settings) { changed ->
-                        if (s.actions.portStatus(recipe)?.running == true) "The game is open. Quit it first, or use the PortHub button in the game."
-                        else {
-                            val error = s.actions.saveGameTouch(recipe, changed)
-                            if (error == null) { kept = Result.success(changed); custom = s.actions.gameTouchCustom(recipe) }
-                            error
-                        }
+                        val error = s.actions.saveGameTouch(recipe, changed)
+                        if (error == null) { kept = Result.success(changed); custom = s.actions.gameTouchCustom(recipe) }
+                        error
                     }
                 }
                 if (custom) {
@@ -117,7 +114,7 @@ internal fun TouchSetting(recipe: Recipe, installed: Boolean, status: Result<Por
                             if (s.actions.useGlobalTouch(recipe)) {
                                 kept = Result.success(s.actions.gameTouchSettings(recipe))
                                 custom = false
-                            }
+                            } else Toast.makeText(ctx, "The layout couldn't be changed. Quit the game and try again.", Toast.LENGTH_LONG).show()
                         }
                     })
                     PanelButton("Use this layout in every game", {

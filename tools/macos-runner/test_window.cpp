@@ -1,6 +1,9 @@
 // Host test, Vulkan headers only: c++ -std=c++17 test_window.cpp -pthread -o test_window && ./test_window
 #include <cassert>
+#include <atomic>
+#include <chrono>
 #include <cstdlib>
+#include <thread>
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vulkan_android.h>
 
@@ -105,4 +108,13 @@ int main() {
     assert(swap_ensure() && g_surf != surface);
     m0_set_window(nullptr);
     assert(!swap_ensure() && !w.refs && !surfaces && !chains && !sems);
+    // Without a window the game waits, and goes on once it's back.
+    assert(!m0_has_window());
+    std::atomic<bool> on{false};
+    std::thread game([&] { window_wait(); on = true; });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    assert(!on);
+    m0_set_window(&w);
+    game.join();
+    assert(on && m0_has_window());
 }

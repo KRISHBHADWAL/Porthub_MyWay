@@ -59,6 +59,8 @@ internal fun rememberPortCheck(game: LibraryGame, recipe: Recipe?, installed: Bo
     val ready = remember(recipe, record, tick, installed, setup?.running) { if (recipe == null) Readiness.NOT_INSTALLED else s.actions.readiness(game, recipe) }
     val status by produceState<PortStatus?>(null, recipe?.id, installed, tick) { value = if (installed && recipe != null) s.actions.portStatus(recipe) else null }
     return PortCheck(ready, status, when {
+        ready == Readiness.UNFINISHED && record?.status == SetupStatus.DONE && recipe != null && s.actions.filesGone(recipe) ->
+            "The game's files aren't on this device any more. Continue setup to get them again."
         ready == Readiness.UNFINISHED -> {
             val doing = record?.takeIf { it.status != SetupStatus.DONE && it.step != SetupStep.PREFLIGHT }?.step?.doing ?: "putting the game files in place"
             if (record?.status == SetupStatus.PAUSED) "Setup is paused while $doing. The game may not work until it's finished."

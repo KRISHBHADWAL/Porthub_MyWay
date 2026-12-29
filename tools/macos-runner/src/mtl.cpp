@@ -1488,6 +1488,7 @@ static uint64_t layer_pf(id self, SEL _c) { U; return P(self, "pixelFormat", 80)
 static id layer_device(id self, SEL _c) { U; return (id)P(self, "device", (uint64_t)(uintptr_t)g_device); }
 static id layer_next(id self, SEL _c) {
     U; Layer *L = LY(self);
+    window_wait();
     uint64_t w = (uint64_t)PD(self, "dw", m0_screen_w()), h = (uint64_t)PD(self, "dh", m0_screen_h()), pf = P(self, "pixelFormat", 80);
     if (!w) w = m0_screen_w();
     if (!h) h = m0_screen_h();
