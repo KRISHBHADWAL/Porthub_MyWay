@@ -367,6 +367,10 @@
   "pick": "file",
   "needs": "Your disc as an .iso; the game plays from it."
  },
+ "xhyn-ph/fh4droid": {
+  "pick": "either",
+  "needs": "Requires Android 13+ and the USA Xbox 360 base game without Title Update 4. Accepts the original ISO or the complete extracted folder."
+ },
  "yassinsolim/mw2-recomp": {
   "pick": "file",
   "needs": "Your disc as an .iso; the game plays from it."
