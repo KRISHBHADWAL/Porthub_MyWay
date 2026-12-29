@@ -13,8 +13,8 @@ class FuriMak340RecipeTest {
 
     @Test fun checksTheLayoutBeforePlacingFiles() {
         val data = recipe.data
-        assertEquals("shared", data.mode)
-        assertEquals("PortHub/Furi", data.target)
+        assertEquals("private", data.mode)
+        assertTrue(recipe.automatic)
         assertFalse(recipe.verified)
         assertTrue(Regex(recipe.apk.assetPattern).matches("furi-port-0.1.2.apk"))
         val root = Files.createTempDirectory("port-layout").toFile()
