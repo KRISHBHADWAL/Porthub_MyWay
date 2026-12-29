@@ -59,9 +59,9 @@ private enum class Shelf(val label: String) {
     }
 }
 
-private enum class Refinement(val label: String) {
+internal enum class Refinement(val label: String) {
     OWNED("In library"), EASY("1-Click"), PAD("Handheld friendly"), TOUCH("Touch friendly"),
-    FILES("Use my PC files"), DEVICE("For this device"), TESTED("Tested by PortHub")
+    NATIVE("Native games"), FILES("Use my PC files"), DEVICE("For this device"), TESTED("Tested by PortHub")
 }
 
 private fun Fit?.recommended() = this == Fit.TESTED || this == Fit.MEETS
@@ -75,6 +75,19 @@ private fun Shown.testing() = if (row.installable.any { it.verified }) "Tested b
 /** Ports known to work with a controller, or with touch. Most ports don't say, and aren't listed under either. */
 private fun dev.porthub.ports.Recipe.padReady() = unity != null || desktop != null || hadesAudio != null
 private fun dev.porthub.ports.Recipe.touchReady() = touch || ownTouch
+
+/** Keep the badge and setup label tied to one qualifying installer. Ownership is a game-level filter. */
+internal fun LibRow.matchingInstaller(
+    requirements: List<Refinement>, fits: Map<Recipe, Fit>, levelOf: (Recipe) -> SetupLevel?,
+): Recipe? = installable.firstOrNull { r ->
+    (Refinement.NATIVE !in requirements || runsOn(r) == "Android port") &&
+        (Refinement.DEVICE !in requirements || fits[r].recommended()) &&
+        (Refinement.PAD !in requirements || r.padReady()) &&
+        (Refinement.TOUCH !in requirements || r.touchReady()) &&
+        (Refinement.TESTED !in requirements || r.verified) &&
+        (Refinement.FILES !in requirements || game.store != Store.BACKUP && LocalCheck.supports(r)) &&
+        (Refinement.EASY !in requirements || levelOf(r) == SetupLevel.ONE_CLICK)
+}
 
 @Composable
 internal fun DiscoverScreen(games: List<Shown>, rail: Boolean, menu: () -> Unit, open: (String) -> Unit, add: () -> Unit, connect: () -> Unit, initialQuery: String = "") {
@@ -108,34 +121,37 @@ internal fun DiscoverScreen(games: List<Shown>, rail: Boolean, menu: () -> Unit,
             }
         }
     }
-    val candidates = remember(games, active, fits) {
-        if (active.isEmpty()) games else games.filter { item ->
+    val requirements = when (shelf) {
+        Shelf.NATIVE -> listOf(Refinement.NATIVE)
+        Shelf.DEVICE -> listOf(Refinement.DEVICE)
+        Shelf.EASY -> listOf(Refinement.EASY)
+        Shelf.TESTED -> listOf(Refinement.TESTED)
+        Shelf.PAD -> listOf(Refinement.PAD)
+        Shelf.TOUCH -> listOf(Refinement.TOUCH)
+        else -> active
+    }
+    val filterInstallers = requirements.any { it != Refinement.OWNED }
+    val matches = remember(games, requirements, fits) {
+        if (!filterInstallers) emptyMap() else games.mapNotNull { item ->
+            item.row.matchingInstaller(requirements, fits) { SetupLevel.of(it, s.backups.inputFor(it)) }
+                ?.let { item.game.key to it }
+        }.toMap()
+    }
+    val candidates = remember(games, active, filterInstallers, matches) {
+        games.filter { item ->
             (Refinement.OWNED !in active || item.game.isMine) &&
-                (active.all { it == Refinement.OWNED } || item.row.installable.any { r ->
-                    (Refinement.DEVICE !in active || fits[r].recommended()) &&
-                        (Refinement.PAD !in active || r.padReady()) &&
-                        (Refinement.TOUCH !in active || r.touchReady()) &&
-                        (Refinement.TESTED !in active || r.verified) &&
-                        (Refinement.FILES !in active || item.game.store != Store.BACKUP && LocalCheck.supports(r)) &&
-                        (Refinement.EASY !in active || SetupLevel.of(r, s.backups.inputFor(r)) == SetupLevel.ONE_CLICK)
-                })
+                (!filterInstallers || item.game.key in matches)
         }
     }
-    val results = remember(candidates, shelf, query, fits) {
+    val results = remember(candidates, shelf, query) {
         candidates.filter {
             (if (shelf == Shelf.LATER) it.row.unavailable != null else it.row.ports > 0) && !it.game.isPlaceholder && it.row.matches(query) &&
                 when (shelf) {
-                    Shelf.ALL -> true
-                    Shelf.DEVICE -> it.deviceMatch(fits)
-                    Shelf.EASY -> it.row.level == SetupLevel.ONE_CLICK
-                    Shelf.TESTED -> it.row.installable.any { r -> r.verified }
+                    Shelf.ALL, Shelf.NATIVE, Shelf.DEVICE, Shelf.EASY, Shelf.TESTED, Shelf.PAD, Shelf.TOUCH -> true
                     Shelf.UNTESTED -> it.row.installable.none { r -> r.verified }
                     Shelf.LATER -> true
                     // When PortHub first saw a port for a game in the library. It doesn't know this for other games.
                     Shelf.NEW -> it.game.isMine && System.currentTimeMillis() - it.added < 30L * 86_400_000
-                    Shelf.PAD -> it.row.installable.any { r -> r.padReady() }
-                    Shelf.NATIVE -> it.row.installable.any { r -> runsOn(r) == "Android port" }
-                    Shelf.TOUCH -> it.row.installable.any { r -> r.touchReady() }
                     Shelf.OWNED -> it.game.isMine
                     Shelf.MORE -> !it.game.isMine
                 }
@@ -192,7 +208,7 @@ internal fun DiscoverScreen(games: List<Shown>, rail: Boolean, menu: () -> Unit,
         }
     }.then(if (searching) Modifier else rememberPageEntry { current })) {
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            PageTitle("Discover", rail, menu, { listing = false }) {
+            PageTitle("Discover", rail, menu, { if (searching) close() else listing = false }) {
                 Text(if (results.size == 1) "1 game" else "${results.size} games", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconButton(onClick = { searching = true }, modifier = Modifier.focusRing()) {
                     Icon(Icons.Outlined.Search, "Search ports")
@@ -234,15 +250,23 @@ internal fun DiscoverScreen(games: List<Shown>, rail: Boolean, menu: () -> Unit,
                 contentPadding = PaddingValues(vertical = 6.dp)) {
                 items(results, key = { it.game.key }) { item ->
                     val game = item.game
+                    val match = matches[game.key]
+                    val testing = when {
+                        match == null -> item.testing()
+                        Refinement.DEVICE in requirements -> fits[match]?.label
+                        match.verified -> "Tested by PortHub"
+                        else -> "Not tested yet"
+                    }
+                    val level = if (match == null) item.row.level else SetupLevel.of(match, s.backups.inputFor(match))
                     Column(Modifier.then(if (last == game.key) Modifier.focusRequester(card) else Modifier)
                         .focusRing().padding(3.dp).clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surface).clickable { last = game.key; open(game.key) }) {
                         Cover(game, Modifier.fillMaxWidth().aspectRatio(2.14f))
                         Column(Modifier.padding(9.dp)) {
                             Text(game.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                            Text(if (item.row.unavailable != null) "Can't be set up" else listOfNotNull(Ownership.label(game, connected, game.key in sources), item.testing()).joinToString(" · "),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(if (item.row.unavailable != null) "See why" else item.row.level?.label ?: "View details", style = MaterialTheme.typography.labelMedium,
+                            Text(if (item.row.unavailable != null) "Can't be set up" else listOfNotNull(Ownership.label(game, connected, game.key in sources), testing).joinToString(" · "),
+                                maxLines = if (Refinement.DEVICE in requirements) 2 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (item.row.unavailable != null) "See why" else level?.label ?: "View details", style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary)
                         }
                     }
