@@ -767,8 +767,12 @@ class Actions(private val ctx: Context) {
 
     fun readiness(game: LibraryGame, recipe: Recipe): Readiness = Readiness.of(
         s.journal[recipe.id], s.installer.signer(s.installer.knownPackage(recipe)),
-        placing = sharedTarget(game, recipe)?.let { s.files.placing(it) } != null, automatic = recipe.automatic,
+        placing = sharedTarget(game, recipe)?.let { s.files.placing(it) } != null || filesGone(recipe), automatic = recipe.automatic,
     )
+
+    /** One of PortHub's own runners plays the game from its folder, and the game isn't there any more. */
+    fun filesGone(recipe: Recipe): Boolean = s.placer.hasAllFilesAccess() &&
+        (recipe.desktop?.let { !s.desktopBuilder.hasGame(it) } ?: (recipe.godot != null && !s.godotBuilder.hasGame(recipe)))
 
     /** What the game's own app says about itself; null when it has no bridge ([PortBridge]). Only apps PortHub built are asked. */
     suspend fun portStatus(recipe: Recipe): PortStatus? {

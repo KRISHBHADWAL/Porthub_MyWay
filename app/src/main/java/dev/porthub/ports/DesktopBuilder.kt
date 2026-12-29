@@ -27,6 +27,7 @@ class DesktopBuilder(
     /** Written once every file is in place; the executable alone shows up early in a move. */
     private fun placedMarker(spec: DesktopSpec) = File(rootDir(spec), ".porthub-placed")
     fun isPlaced(spec: DesktopSpec) = placedMarker(spec).isFile && File(rootDir(spec), spec.exe).isFile
+    fun hasGame(spec: DesktopSpec) = File(rootDir(spec), spec.exe).isFile
     fun setPlaced(spec: DesktopSpec, placed: Boolean) {
         if (placed) placedMarker(spec).apply { parentFile?.mkdirs() }.writeText("") else placedMarker(spec).delete()
     }
