@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -179,6 +180,8 @@ internal fun HomeScreen(
         if (newPorts.isNotEmpty() && hero != null) add(Triple("Recently added", newPorts, null))
         if (hero == null && fresh.isNotEmpty()) add(Triple("Games you can set up", fresh, { browse(null) }))
     }
+    /** L1 and R1 turn the featured games only from there. */
+    var onHero by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     val back = remember { FocusRequester() }
     /** "<shelf>|<game>" of the tile that was opened, so coming back lands on it. */
@@ -240,7 +243,7 @@ internal fun HomeScreen(
             // Nothing of the player's yet: the two ways to start. With games here, the button moves to the top.
             if (hero == null && shelves.isEmpty()) StartButtons(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(vertical = 8.dp), add, discover, first = Modifier.focusRequester(first))
             else if (hero == null && rail) AddGamesButton(onClick = add)
-            if (hero != null) Column(Modifier.onPreviewKeyEvent { event ->
+            if (hero != null) Column(Modifier.onFocusChanged { onHero = it.hasFocus }.onPreviewKeyEvent { event ->
                 if (featured.size < 2) return@onPreviewKeyEvent false
                 when (Gamepad.button(event)) {
                     Gamepad.Button.L1 -> { move(-1); true }
@@ -336,7 +339,7 @@ internal fun HomeScreen(
             } else stores.forEach { StoreTile(it, Modifier.fillMaxWidth()) }
             Spacer(Modifier.height(14.dp))
         }
-        HintBar(listOfNotNull(("L1/R1" to "Featured").takeIf { featured.size > 1 }, "A" to "Select", "B" to "Back", "Start" to "Menu"))
+        HintBar(listOfNotNull(("L1/R1" to "Featured").takeIf { featured.size > 1 && onHero }, "A" to "Select", "B" to "Back", "Start" to "Menu"))
     }
 }
 

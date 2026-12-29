@@ -27,5 +27,5 @@ internal enum class LaunchChoice { SHORTCUT, PLAY, PLAY_ANYWAY }
 internal fun launchAllowed(ready: Readiness, played: Boolean, choice: LaunchChoice): Boolean = when (choice) {
     LaunchChoice.SHORTCUT -> heroAction(ready, if (played) 1L else 0L).launch
     LaunchChoice.PLAY -> ready == Readiness.READY || ready == Readiness.UNKNOWN || ready == Readiness.STEPS_LEFT
-    LaunchChoice.PLAY_ANYWAY -> ready == Readiness.UNFINISHED
+    LaunchChoice.PLAY_ANYWAY -> ready == Readiness.UNFINISHED || ready == Readiness.REPLACED
 }

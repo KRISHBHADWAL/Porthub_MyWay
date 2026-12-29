@@ -33,7 +33,7 @@ class HeroActionTest {
                 assertEquals(state == Readiness.READY || state == Readiness.UNKNOWN ||
                     (played && state == Readiness.STEPS_LEFT),
                     launchAllowed(state, played, LaunchChoice.SHORTCUT))
-                assertEquals(state == Readiness.UNFINISHED, launchAllowed(state, played, LaunchChoice.PLAY_ANYWAY))
+                assertEquals(state == Readiness.UNFINISHED || state == Readiness.REPLACED, launchAllowed(state, played, LaunchChoice.PLAY_ANYWAY))
                 assertEquals(state in listOf(Readiness.READY, Readiness.UNKNOWN, Readiness.STEPS_LEFT),
                     launchAllowed(state, played, LaunchChoice.PLAY))
             }

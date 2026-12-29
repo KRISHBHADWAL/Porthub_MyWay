@@ -85,6 +85,7 @@ private fun GameTabs(page: GamePage, onPage: (GamePage) -> Unit) = Row(Modifier.
 /**
  * The game's first screen: art, its name with the [status] beside it, the one thing to do next ([action]), then the tabs and
  * the open tab's [content]. Held sideways the art goes beside the name, so the tabs are in view without scrolling.
+ * Held upright, [action] stays at the bottom in thumb reach and the rest scrolls above it.
  * [compact]: small art, which leaves the room to the tab. [marks]: logos before [meta]. [stores]: the line below them.
  */
 @Composable
@@ -93,8 +94,11 @@ internal fun LaunchLayout(
     action: @Composable ColumnScope.() -> Unit, marks: @Composable () -> Unit = {}, stores: @Composable () -> Unit = {}, content: @Composable () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
     val wide = maxWidth >= 600.dp && maxWidth > maxHeight
-    // Keep the action full width on phones, even when the title wraps.
-    val beside = maxWidth >= 360.dp && LocalDensity.current.fontScale <= 1.3f
+    val upright = !wide && maxHeight > maxWidth
+    // With the action at the bottom, a tall screen has the room for the whole art.
+    val beside = maxWidth >= 360.dp && LocalDensity.current.fontScale <= 1.3f && (compact || !upright || maxHeight < 620.dp)
+    // However much there is to say above the button, half the screen is left to the page.
+    val reach = maxHeight * 0.5f
     val big = if (compact) 22.sp else 26.sp
     val words: @Composable (Modifier, Boolean) -> Unit = { size, withAction ->
         Column(size, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -111,32 +115,38 @@ internal fun LaunchLayout(
             if (withAction) action()
         }
     }
-    Column(
-        Modifier.widthIn(max = if (wide) 1100.dp else 620.dp).fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = if (wide) Dim.gutter else 16.dp).padding(top = 4.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(Dim.gap),
-    ) {
-        val shape = Modifier.aspectRatio(616f / 353f).clip(Corner)
-        val apart = Arrangement.spacedBy(20.dp)
-        if (wide && compact && LocalDensity.current.fontScale <= 1.3f) Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
-            art(Modifier.weight(0.2f).then(shape))
-            words(Modifier.weight(0.38f), false)
-            Column(Modifier.weight(0.42f), Arrangement.spacedBy(6.dp), content = action)
-        } else if (wide) Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
-            art(Modifier.width(166.dp).height(116.dp).clip(Corner))
-            words(Modifier.weight(1f), true)
-        } else if (beside) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                art(Modifier.width(105.dp).height(108.dp).clip(Corner))
-                words(Modifier.weight(1f), false)
+    Column(Modifier.widthIn(max = if (wide) 1100.dp else 620.dp).fillMaxSize()) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                .padding(horizontal = if (wide) Dim.gutter else 16.dp).padding(top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(Dim.gap),
+        ) {
+            val shape = Modifier.aspectRatio(616f / 353f).clip(Corner)
+            val apart = Arrangement.spacedBy(20.dp)
+            if (wide && compact && LocalDensity.current.fontScale <= 1.3f) Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
+                art(Modifier.weight(0.2f).then(shape))
+                words(Modifier.weight(0.38f), false)
+                Column(Modifier.weight(0.42f), Arrangement.spacedBy(6.dp), content = action)
+            } else if (wide) Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
+                art(Modifier.width(166.dp).height(116.dp).clip(Corner))
+                words(Modifier.weight(1f), true)
+            } else if (beside) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    art(Modifier.width(105.dp).height(108.dp).clip(Corner))
+                    words(Modifier.weight(1f), false)
+                }
+                if (!upright) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), content = action)
+            } else {
+                art(Modifier.fillMaxWidth().then(shape))
+                words(Modifier.fillMaxWidth(), !upright)
             }
-            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), content = action)
-        } else {
-            art(Modifier.fillMaxWidth().then(shape))
-            words(Modifier.fillMaxWidth(), true)
+            GameTabs(page, onPage)
+            content()
         }
-        GameTabs(page, onPage)
-        content()
+        if (upright) Column(
+            Modifier.fillMaxWidth().heightIn(max = reach).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+            Arrangement.spacedBy(6.dp), content = action,
+        )
     }
 }
 

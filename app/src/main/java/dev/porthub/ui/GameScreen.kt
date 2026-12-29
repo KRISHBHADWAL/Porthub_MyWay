@@ -465,6 +465,8 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
                 } else if (!launchAllowed(check.ready, played, LaunchChoice.PLAY)) {
                     if (check.ready == Readiness.NOT_INSTALLED) StatusLine("Installation not found. Check the available installers.", warn)
                     if (page != GamePage.DETAILS) PrimaryButton("View installers", first, onClick = toDetails)
+                    // The player may have put that app there themself.
+                    if (idle && launchAllowed(check.ready, played, LaunchChoice.PLAY_ANYWAY)) LinkText("Play anyway", arrow = false) { play(selected, LaunchChoice.PLAY_ANYWAY) }
                 } else PrimaryButton(if (check.ready == Readiness.STEPS_LEFT && !played) "Open for setup" else "Play",
                     first, enabled = idle, icon = Icons.Outlined.PlayCircle) { play(selected, LaunchChoice.PLAY) }
                 check.FailedStartCard(game, selected)
