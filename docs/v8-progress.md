@@ -1137,4 +1137,4 @@ Compared with the code, not yet started. The order of the plan (port checks, the
 - Everything on `main` since 0.5.3: the UX bundle (PepePondo/PortHub#121 and PepePondo/PortHub#126), santigt11's downloads, touch layout, Hades and driver work, driver recovery for the Windows and macOS runners, ES-DE export, and the setup fixes from PepePondo/PortHub#35.
 - Added as unverified: The Forest, Resident Evil 2 and Resident Evil 7. Nobody here has set them up yet.
 - Still without a full Set up of our own: System Shock and Singularity (GOG), Prison Architect (Steam).
-- Solar 2 stays out until launcher build 21 is published.
+- Solar 2 is back in, for launcher build 21.
