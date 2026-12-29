@@ -6237,6 +6237,46 @@
       ]
     },
     {
+      "id": "resident-evil-7-xhyn",
+      "name": "Resident Evil 7 Biohazard (Project Biohazard)",
+      "game": "Resident Evil 7 Biohazard",
+      "steamAppIds": [
+        418370
+      ],
+      "apk": {
+        "repo": "XHYN-PH/project-biohazard",
+        "tag": "latest",
+        "assetPattern": "^(ResidentEvil7|ProjectBiohazard)-Android-Lazy-[0-9.]+\\.apk$",
+        "packageName": "ch.plum.re7recomp"
+      },
+      "data": {
+        "mode": "shared",
+        "target": "Android/media/ch.plum.re7recomp/game",
+        "requiredFiles": [
+          "re7.exe",
+          "re_chunk_000.pak"
+        ],
+        "besideDownload": true,
+        "exclude": [
+          "_CommonRedist/**",
+          "directx/**",
+          "dotnet/**",
+          "redist/**",
+          "**.part",
+          "installscript.vdf"
+        ]
+      },
+      "experimental": true,
+      "verified": false,
+      "notes": "Requires the DirectX 11 non-RT PC build and matching patches. The Android 10+ ARM64 compatibility runtime translates code on the device and uses DXVK with Vulkan. The ray tracing build is incompatible.",
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "dx11_non-rt"
+        ]
+      }
+    },
+    {
       "id": "re5-recomp",
       "name": "Resident Evil 5 (RE5 Recomp)",
       "game": "Resident Evil 5",
