@@ -2055,6 +2055,46 @@
       }
     },
     {
+      "id": "resident-evil-2-xhyn",
+      "name": "Resident Evil 2 (Project Raccoon)",
+      "game": "Resident Evil 2",
+      "steamAppIds": [
+        883710
+      ],
+      "apk": {
+        "repo": "XHYN-PH/project-raccoon",
+        "tag": "latest",
+        "assetPattern": "^(ResidentEvil2|ProjectRaccoon)-Android-Lazy-[0-9.]+\\.apk$",
+        "packageName": "ch.plum.re2recomp"
+      },
+      "data": {
+        "mode": "shared",
+        "target": "Android/media/ch.plum.re2recomp/game",
+        "requiredFiles": [
+          "re2.exe",
+          "re_chunk_000.pak"
+        ],
+        "besideDownload": true,
+        "exclude": [
+          "_CommonRedist/**",
+          "directx/**",
+          "dotnet/**",
+          "redist/**",
+          "**.part",
+          "installscript.vdf"
+        ]
+      },
+      "experimental": true,
+      "verified": false,
+      "notes": "Requires the DirectX 11 non-RT PC build and matching patches. The Android 10+ ARM64 compatibility runtime translates code on the device and uses DXVK with Vulkan. The ray tracing build is incompatible.",
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "dx11_non-rt"
+        ]
+      }
+    },
+    {
       "id": "re1996-android",
       "storeLinks": [{"store": "gog", "url": "https://www.gog.com/en/game/resident_evil"}],
       "name": "Resident Evil (1996) Android",
