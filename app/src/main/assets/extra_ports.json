@@ -5630,7 +5630,8 @@
    "originalSystems": [
     "Xbox 360"
    ],
-   "notes": "A playable preview of Forza Horizon static recompilation"
+   "notes": "Requires Android 13+ and the USA Xbox 360 base game without Title Update 4. Accepts the original ISO or the complete extracted folder.",
+   "apkPattern": "^FH4Droid-[0-9.]+-arm64\\.apk$"
   },
   {
    "id": "x-deivid22srk-flatout2-portmaster-flatout-2",
