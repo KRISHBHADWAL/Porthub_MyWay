@@ -744,7 +744,7 @@ struct Slot {
     std::vector<void *> handlers; std::vector<Drawable *> presents;
     double t0, t1; id self; id renc, benc, cenc;
     bool committed, done;
-    VkSemaphore acq, rel; int swap_img;          // window present: acquire / render-done semaphores, acquired image (-1 none)
+    VkSemaphore acq; int swap_img;               // acquire semaphore and image index (-1 if none)
     std::mutex lk; std::condition_variable cv;
     std::vector<std::pair<VkBuffer, uint8_t *>> dumps; std::vector<Mem> dumpmem; std::vector<int> dumpframe;
 };
@@ -1240,68 +1240,20 @@ static void cb_present(id self, SEL _c, id drawable) {
     if (++n % 300 == 0) { LOG("%d frames presented, %.1f fps\n", n, 300.0 / (t - t0)); t0 = t; }
 }
 static void cb_handler(id self, SEL _c, void *blk) { U; SL(self)->handlers.push_back(m0_block_copy(blk)); }
-// ---- window present: the drawable is blitted into an Android swapchain image (the host sets m0_window)
-extern "C" { ANativeWindow *volatile m0_window; }
-static VkSurfaceKHR g_surf; static VkSwapchainKHR g_swap; static ANativeWindow *g_swap_win;
-static std::vector<VkImage> g_swap_imgs; static VkExtent2D g_swap_ext; static bool g_swap_bad;
-static bool swap_ensure(void) {
-    ANativeWindow *w = m0_window;
-    if (!w) return false;
-    if (g_swap && w == g_swap_win && !g_swap_bad) return true;
-    vkDeviceWaitIdle(g_dev);
-    if (w != g_swap_win) {
-        if (g_swap) { vkDestroySwapchainKHR(g_dev, g_swap, nullptr); g_swap = VK_NULL_HANDLE; }
-        if (g_surf) { vkDestroySurfaceKHR(g_inst, g_surf, nullptr); g_surf = VK_NULL_HANDLE; }
-        VkAndroidSurfaceCreateInfoKHR si = { VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR }; si.window = w;
-        if (vkCreateAndroidSurfaceKHR(g_inst, &si, nullptr, &g_surf) != VK_SUCCESS) { LOG("vkCreateAndroidSurfaceKHR failed\n"); return false; }
-        g_swap_win = w;
-        VkBool32 ok = 0; vkGetPhysicalDeviceSurfaceSupportKHR(g_pd, g_qfam, g_surf, &ok);
-        if (!ok) LOG("queue family cannot present to the window?\n");
-    }
-    VkSurfaceCapabilitiesKHR c; vkGetPhysicalDeviceSurfaceCapabilitiesKHR(g_pd, g_surf, &c);
-    uint32_t nf = 0; vkGetPhysicalDeviceSurfaceFormatsKHR(g_pd, g_surf, &nf, nullptr);
-    std::vector<VkSurfaceFormatKHR> fm(nf); vkGetPhysicalDeviceSurfaceFormatsKHR(g_pd, g_surf, &nf, fm.data());
-    VkSurfaceFormatKHR f = fm[0];
-    for (auto &x : fm) if (x.format == VK_FORMAT_R8G8B8A8_UNORM || x.format == VK_FORMAT_B8G8R8A8_UNORM) { f = x; break; }
-    VkExtent2D e = c.currentExtent;
-    if (e.width == 0xffffffffu) { e.width = (uint32_t)ANativeWindow_getWidth(w); e.height = (uint32_t)ANativeWindow_getHeight(w); }
-    VkSwapchainCreateInfoKHR ci = { VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR };
-    ci.surface = g_surf; ci.minImageCount = c.minImageCount < 3 ? 3 : c.minImageCount;
-    if (c.maxImageCount && ci.minImageCount > c.maxImageCount) ci.minImageCount = c.maxImageCount;
-    ci.imageFormat = f.format; ci.imageColorSpace = f.colorSpace; ci.imageExtent = e; ci.imageArrayLayers = 1;
-    ci.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    ci.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;   // the compositor rotates if the panel is not landscape
-    if (!(c.supportedTransforms & ci.preTransform)) ci.preTransform = c.currentTransform;
-    ci.compositeAlpha = (c.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR : VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
-    ci.presentMode = getenv("H2_NOVSYNC") ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
-    uint32_t npm = 0; vkGetPhysicalDeviceSurfacePresentModesKHR(g_pd, g_surf, &npm, nullptr);
-    std::vector<VkPresentModeKHR> pm(npm); vkGetPhysicalDeviceSurfacePresentModesKHR(g_pd, g_surf, &npm, pm.data());
-    bool have = false; for (auto m : pm) if (m == ci.presentMode) have = true;
-    if (!have) ci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
-    ci.clipped = VK_TRUE; ci.oldSwapchain = g_swap;
-    VkSwapchainKHR ns;
-    if (vkCreateSwapchainKHR(g_dev, &ci, nullptr, &ns) != VK_SUCCESS) { LOG("vkCreateSwapchainKHR failed\n"); return false; }
-    if (g_swap) vkDestroySwapchainKHR(g_dev, g_swap, nullptr);
-    g_swap = ns; g_swap_ext = e; g_swap_bad = false;
-    uint32_t ni = 0; vkGetSwapchainImagesKHR(g_dev, g_swap, &ni, nullptr);
-    g_swap_imgs.resize(ni); vkGetSwapchainImagesKHR(g_dev, g_swap, &ni, g_swap_imgs.data());
-    LOG("swapchain %ux%u format %d, %u images, transform %#x (current %#x), present mode %d\n", e.width, e.height, f.format, ni,
-        ci.preTransform, c.currentTransform, ci.presentMode);
-    return true;
-}
+#include "swapchain.h"
+
 // records the blit of drawable d into an acquired swapchain image; returns false when there is no window / image
 static bool swap_record(Slot *s, Drawable *d) {
     s->swap_img = -1;
     if (!swap_ensure()) return false;
     if (!s->acq) {
         VkSemaphoreCreateInfo sc = { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
-        VK(vkCreateSemaphore(g_dev, &sc, nullptr, &s->acq)); VK(vkCreateSemaphore(g_dev, &sc, nullptr, &s->rel));
+        VK(vkCreateSemaphore(g_dev, &sc, nullptr, &s->acq));
     }
     uint32_t idx;
     VkResult r = vkAcquireNextImageKHR(g_dev, g_swap, 1000000000ull, s->acq, VK_NULL_HANDLE, &idx);
-    if (r == VK_ERROR_OUT_OF_DATE_KHR) { g_swap_bad = true; return false; }
-    if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) { ONCE("vkAcquireNextImageKHR: %d\n", r); return false; }
+    if (r == VK_TIMEOUT || r == VK_NOT_READY) return false;
+    if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) return swap_failed(r);
     Tex *t = d->tex; VkImage si = g_swap_imgs[idx];
     barrier_img(s->cb, si, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     barrier_img(s->cb, t->img, t->aspect, t->rest, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
@@ -1345,13 +1297,13 @@ static void cb_commit(id self, SEL _c) {
             s->dumps.push_back({ b, m.map }); s->dumpmem.push_back(m); s->dumpframe.push_back(f);
         }
     }
+    std::lock_guard<std::mutex> ql(g_qlock);   // keep the acquired image and its semaphore until present
     s->swap_img = -1;
     if (!s->presents.empty()) swap_record(s, s->presents.back());
     VkMemoryBarrier mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER }; mb.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT; mb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
     vkCmdPipelineBarrier(s->cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
     VK(vkEndCommandBuffer(s->cb));
     VkCommandBuffer cbs[2]; uint32_t ncb = 0;
-    std::lock_guard<std::mutex> ql(g_qlock);   // also orders init commands ahead of everything submitted later
     {
         std::lock_guard<std::mutex> l(g_initlock);
         if (g_initcb) { VK(vkEndCommandBuffer(g_initcb)); s->initcb = g_initcb; g_initcb = VK_NULL_HANDLE; cbs[ncb++] = s->initcb; }
@@ -1359,19 +1311,22 @@ static void cb_commit(id self, SEL _c) {
     cbs[ncb++] = s->cb;
     VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO }; si.commandBufferCount = ncb; si.pCommandBuffers = cbs;
     VkPipelineStageFlags ws = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
-    if (s->swap_img >= 0) { si.waitSemaphoreCount = 1; si.pWaitSemaphores = &s->acq; si.pWaitDstStageMask = &ws; si.signalSemaphoreCount = 1; si.pSignalSemaphores = &s->rel; }
+    if (s->swap_img >= 0) { si.waitSemaphoreCount = 1; si.pWaitSemaphores = &s->acq; si.pWaitDstStageMask = &ws; si.signalSemaphoreCount = 1; si.pSignalSemaphores = &g_present[s->swap_img]; }
     s->t0 = now_s(); s->committed = true;
     VK(vkQueueSubmit(g_queue, 1, &si, s->fence));
     g_submitted++;
     if (s->swap_img >= 0) {
         uint32_t idx = (uint32_t)s->swap_img;
         VkPresentInfoKHR pi = { VK_STRUCTURE_TYPE_PRESENT_INFO_KHR };
-        pi.waitSemaphoreCount = 1; pi.pWaitSemaphores = &s->rel; pi.swapchainCount = 1; pi.pSwapchains = &g_swap; pi.pImageIndices = &idx;
+        pi.waitSemaphoreCount = 1; pi.pWaitSemaphores = &g_present[idx]; pi.swapchainCount = 1; pi.pSwapchains = &g_swap; pi.pImageIndices = &idx;
         VkResult pr = vkQueuePresentKHR(g_queue, &pi);
-        if (pr == VK_ERROR_OUT_OF_DATE_KHR) g_swap_bad = true;   // SUBOPTIMAL every frame on a portrait panel (compositor rotates): ignore
-        else if (pr != VK_SUCCESS) ONCE("vkQueuePresentKHR: %d\n", pr);
-        // Five seconds of pictures: the start went well.
-        static int shown; if (shown < 300 && ++shown == 300) m0_started_ok();
+        // Portrait-native panels can stay suboptimal throughout landscape play.
+        if (pr == VK_SUCCESS || pr == VK_SUBOPTIMAL_KHR) {
+            static int shown; if (shown < 300 && ++shown == 300) m0_started_ok();
+        } else {
+            g_swap_error = pr;
+            ONCE("vkQueuePresentKHR: %d\n", pr);
+        }
     }
     {
         std::lock_guard<std::mutex> l(g_inflight_lk); g_inflight.push_back(s);
