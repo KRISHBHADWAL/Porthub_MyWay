@@ -260,7 +260,7 @@ class MainActivity : ComponentActivity() {
                 val asked by openApp.collectAsStateWithLifecycle()
                 val owned by services.library.collectAsStateWithLifecycle()
                 LaunchedEffect(asked, owned) {
-                    val recipe = asked?.let { pkg -> services.recipes.all.firstOrNull { it.bridgePackage == pkg } } ?: return@LaunchedEffect
+                    val recipe = asked?.let { pkg -> services.recipes.all.firstOrNull { it.bridgePackage == pkg || it.touchPackage == pkg } } ?: return@LaunchedEffect
                     val game = owned.firstOrNull { g -> services.recipes.forGame(g).any { it.id == recipe.id } } ?: return@LaunchedEffect
                     openApp.value = null
                     pages = arrayListOf(StartScreen.LIBRARY, "game:${game.key}")

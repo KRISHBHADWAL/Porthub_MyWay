@@ -1518,7 +1518,8 @@
         "repo": "PepePondo/fields-of-mistria-android",
         "tag": "latest",
         "assetPattern": "^fields-of-mistria-porthub\\.apk$",
-        "packageName": "ch.plum.fieldsofmistria.porthub"
+        "packageName": "ch.plum.fieldsofmistria.porthub",
+        "touchSignerSha256": "b6ceebd6e1063e1bc88fe94f733a6d14c54fded582bcf78bab37b1aec4076f76"
       },
       "mods": {
         "dir": "PortHub/Fields of Mistria/Mods",
