@@ -685,7 +685,7 @@ class RecipeRepository(val all: List<Recipe>) {
         addAll(context.assets.open("recipes.json").use { parse(it.readBytes().decodeToString()) })
         if (context.assets.list("hades")?.contains("runner.apk") == true) {
             val recipe = context.assets.open("hades/recipe.json").use { parse(it.readBytes().decodeToString()).single() }
-            add(recipe.copy(unavailable = recipe.unavailable ?: HadesSetup.incompatibility(context)))
+            add(recipe)
         }
     })
 
@@ -699,9 +699,6 @@ class RecipeRepository(val all: List<Recipe>) {
 
     /** Each recipe's titles, ready to compare. */
     private val titles: Map<String, List<String>> by lazy { all.groupBy({ it.id }) { r -> (listOfNotNull(r.game) + r.aliases).map(Catalog::normalize) }.mapValues { it.value.flatten() } }
-
-    /** Why this device can't run a recipe ([dev.porthub.device.DeviceProfiles.blocked]); null: it can, or that isn't certain. */
-    var blocked: (Recipe) -> String? = { null }
 
     /** Whether this copy of the game was found to have the same code as a version the recipe was tested with ([Recipe.tested]). */
     var testedCode: (dev.porthub.store.LibraryGame, Recipe) -> Boolean = { _, _ -> false }
@@ -720,7 +717,7 @@ class RecipeRepository(val all: List<Recipe>) {
         if (systems != null && r.needsGameFiles && r.platform !in systems && r.unavailable == null) r.copy(
             unavailable = "Needs the game's ${r.platform.label} build. From ${g.store.label}, PortHub can only download " +
                 "${systems.joinToString(" and ") { it.label }} builds, so this works with the Steam copy only.",
-        ) else if (r.unavailable == null) blocked(r)?.let { r.copy(unavailable = it) } ?: r else r
+        ) else r
     }
 
     private fun matching(g: dev.porthub.store.LibraryGame): List<Recipe> = all.filter { r ->

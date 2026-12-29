@@ -41,6 +41,8 @@ data class DeviceProfile(
     val glesDriver: String? = null,
     /** The core features the Vulkan driver has, in Vulkan's names ("shaderClipDistance"). Null: not known. */
     val vulkanFeatures: List<String>? = null,
+    /** Bytes in a memory page: 4096, or 16384 on some newer devices. */
+    val pageSize: Long? = null,
 ) {
     /** This device as a game sees it that uses [driver] instead of Android's own. */
     fun with(driver: InstalledDriver) = copy(
@@ -121,11 +123,13 @@ enum class Fit(val label: String) {
     MEETS("Meets the port's requirements"),
     LIMITED("May not work on this device"),
     UNKNOWN("Not known if it runs on this device"),
-    BLOCKED("Can't run on this device"),
+    UNFIT("Probably won't run on this device"),
 }
 
-/** How a recipe fits a device. [blocks] are proven; [advice] isn't, so the player can go on anyway. */
-data class Compatibility(val fit: Fit, val blocks: List<String> = emptyList(), val advice: List<String> = emptyList())
+/** How a recipe fits a device. [unmet] needs are proven, [advice] isn't. Both only warn: the player can always go on. */
+data class Compatibility(val fit: Fit, val unmet: List<String> = emptyList(), val advice: List<String> = emptyList()) {
+    val warns: Boolean get() = unmet.isNotEmpty() || advice.isNotEmpty()
+}
 
 object CompatibilityResolver {
 
@@ -134,7 +138,7 @@ object CompatibilityResolver {
      * [release] about to be installed to have them block. Without it, or with another release, they're advice.
      */
     fun check(recipe: Recipe, device: DeviceProfile, rules: CompatibilityRules, release: String? = null): Compatibility {
-        val blocks = mutableListOf<String>()
+        val unmet = mutableListOf<String>()
         val advice = mutableListOf<String>()
         var known = false
         var unknown = false
@@ -144,8 +148,8 @@ object CompatibilityResolver {
             known = true
             when {
                 have == null -> unknown = true
-                have == DeviceProfile.NONE -> (if (certain) blocks else advice) += "Needs $name $need$source. This device has no $name driver."
-                !atLeast(have, need) -> (if (certain) blocks else advice) += "Needs $name $need$source. This device has $name $have."
+                have == DeviceProfile.NONE -> (if (certain) unmet else advice) += "Needs $name $need$source. This device has no $name driver."
+                !atLeast(have, need) -> (if (certain) unmet else advice) += "Needs $name $need$source. This device has $name $have."
             }
         }
 
@@ -153,7 +157,7 @@ object CompatibilityResolver {
             known = true
             val certain = release == port.release || release == null && fixed(recipe.apk.tag) && recipe.apk.tag == port.release
             val source = if (certain) "" else " (as of release ${port.release})"
-            val out = if (certain) blocks else advice
+            val out = if (certain) unmet else advice
             if (device.sdk < port.minSdk) out += "Needs Android ${androidName(port.minSdk)}$source. This device has Android ${androidName(device.sdk)}."
             if (port.abis.isNotEmpty() && port.abis.none { it in device.abis }) {
                 out += "Made for ${port.abis.joinToString(" or ", transform = ::cpuName)} devices$source. This one is ${cpuName(device.abis.firstOrNull().orEmpty())}."
@@ -165,15 +169,15 @@ object CompatibilityResolver {
         val built = recipe.unity != null || recipe.desktop != null || recipe.godot != null
         if (built) {
             known = true
-            if ("arm64-v8a" !in device.abis) blocks += "PortHub builds this game with tools for 64-bit ARM devices. This one is ${cpuName(device.abis.firstOrNull().orEmpty())}."
+            if ("arm64-v8a" !in device.abis) unmet += "PortHub builds this game with tools for 64-bit ARM devices. This one is ${cpuName(device.abis.firstOrNull().orEmpty())}."
             else recipe.unity?.player?.abi?.let { abi ->
-                if (abi !in device.abis) blocks +=
+                if (abi !in device.abis) unmet +=
                     if (abi == "armeabi-v7a") "This game runs on a 32-bit engine, and Android on this device only runs 64-bit apps."
                     else "The game's engine is ${cpuName(abi)} code, which this device can't run."
             }
             if (recipe.windows != null) {
                 // Its picture is drawn on a layer that Android 12 brought, and DXVK needs Vulkan 1.1.
-                if (device.sdk < 31) blocks += "Needs Android 12. This device has Android ${androidName(device.sdk)}."
+                if (device.sdk < 31) unmet += "Needs Android 12. This device has Android ${androidName(device.sdk)}."
                 graphics("Vulkan", "1.1", device.vulkan, certain = true, source = "")
             }
             recipe.godot?.let { godot ->
@@ -183,11 +187,18 @@ object CompatibilityResolver {
             }
             if (!recipe.unity?.gles3.isNullOrEmpty()) graphics("OpenGL ES", "3.0", device.gles, certain = true, source = "")
         }
+        if (recipe.hadesAudio != null) {
+            known = true
+            if ("arm64-v8a" !in device.abis) unmet += "Hades needs a 64-bit ARM device. This one is ${cpuName(device.abis.firstOrNull().orEmpty())}."
+            if (device.sdk < 31) unmet += "Hades needs Android 12 to show its picture again after leaving the game. This device has Android ${androidName(device.sdk)}."
+            graphics("Vulkan", "1.1", device.vulkan, certain = true, source = "")
+            if (device.pageSize != null && device.pageSize != 4096L) unmet += "Hades' sound libraries are made for memory pages of 4 KB. This device has ${device.pageSize / 1024} KB ones."
+        }
         rules.needs.filter { it.isFor(recipe) }.forEach { n ->
             val source = if (n.tested) "" else " (says the port's page)"
             graphics("Vulkan", n.vulkan, device.vulkan, n.tested, source)
             graphics("OpenGL ES", n.gles, device.gles, n.tested, source)
-            val out = if (n.tested) blocks else advice
+            val out = if (n.tested) unmet else advice
             val driver = "This device's graphics driver" + device.gpu?.let { " ($it)" }.orEmpty()
             val other = if (recipe.drivers && device.sdk >= 28 && "arm64-v8a" in device.abis) " Another graphics driver, added in Settings, may help." else ""
             if (n.features.isNotEmpty() || n.extensions.isNotEmpty()) {
@@ -197,7 +208,7 @@ object CompatibilityResolver {
                 if (device.vulkanFeatures == null && n.features.isNotEmpty() || device.vulkanExtensions.isEmpty() && n.extensions.isNotEmpty()) unknown = true
                 device.vulkanFeatures?.let { has -> lacks += n.features.filter { it !in has } }
                 device.vulkanExtensions.takeIf { it.isNotEmpty() }?.let { has -> lacks += n.extensions.filter { it !in has } }
-                if (lacks.isNotEmpty()) out += "$driver lacks something this game can't run without: ${lacks.joinToString()}.$other"
+                if (lacks.isNotEmpty()) out += "$driver lacks what this game asks for, so it probably won't start: ${lacks.joinToString()}.$other"
             }
             if (n.textures.isNotEmpty()) {
                 known = true
@@ -227,14 +238,14 @@ object CompatibilityResolver {
         advice += issues
 
         val fit = when {
-            blocks.isNotEmpty() -> Fit.BLOCKED
+            unmet.isNotEmpty() -> Fit.UNFIT
             advice.isNotEmpty() -> Fit.LIMITED
             // The tests were with the recipe's own player.
             recipe.unity?.runtime == null && rules.tested.any { it.recipe == recipe.id && it.model.equals(device.model, ignoreCase = true) } -> Fit.TESTED
             known && !unknown -> Fit.MEETS
             else -> Fit.UNKNOWN
         }
-        return Compatibility(fit, blocks.distinct(), advice.distinct())
+        return Compatibility(fit, unmet.distinct(), advice.distinct())
     }
 
     /** Whether a release [tag] names one version. "latest" and "continuous" move on, and so does what they need. */

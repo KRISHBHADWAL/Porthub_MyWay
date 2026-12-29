@@ -1145,10 +1145,11 @@ Step 1 of the Mali and Exynos plan. The Vulkan version says little: a Mali-G68 h
 
 - `libgpuprobe.so` also lists the driver's core Vulkan features. The list only counts when it's complete (`vulkan.features=1`). `DeviceProfile.SCHEMA` is 5, so every device is asked again once.
 - A need in `compatibility.json` can be about a `runner` ("windows", "macos", "hades") instead of one recipe, and can name `features`, `extensions` and `textures` (any one of them will do). Games added to a runner later get its needs by themselves.
-- **Windows runner:** what DXVK 1.10.3 asks for at every Direct3D level. Higher levels ask for more, so a driver can pass this and still be refused. **macOS runner:** the two extensions it always turns on. Both block Set up.
-- **Hades** only warns when the driver says it reads neither BC7 nor BC3. It plays on a Galaxy S24 FE (Xclipse 940), and what that driver says about BC3 isn't known. Make it block once a report settles that.
+- **Windows runner:** what DXVK 1.10.3 asks for at every Direct3D level. Higher levels ask for more, so a driver can pass this and still be refused. **macOS runner:** the two extensions it always turns on. A driver without them gets the strong warning.
+- **Hades** only warns when the driver says it reads neither BC7 nor BC3. It plays on a Galaxy S24 FE (Xclipse 940), and what that driver says about BC3 isn't known.
 - The driver the player chose for a game is the one that's checked. Drivers added earlier are tested again once to learn what they can do.
 - "Vulkan driver lacks" in the hardware report names what any of our rules ask for and the driver doesn't have.
 - `DeviceProfiles.answers` counts up when the device is looked at again or a driver is added, removed or chosen. Lists and game pages use it: before, they kept the old answer until PortHub was restarted.
-- Searching in "All ports" also finds games this device can't run, marked "Can't be set up". It used to say "No matching ports".
+- **Nothing about the device stops Set up any more** (the user, 2026-12-30: "Never put hard blockers, just warnings"). That also goes for the Android version and CPU type, and for Hades' own checks, which moved into `CompatibilityResolver`. `Fit.UNFIT` ("Probably won't run on this device") is for needs that are proven and not met. PortHub asks once before the download, and "Set up anyway" goes on. Android itself still refuses an app that's made for a newer version or another CPU.
+- "Can't be set up" is left for ports with nothing to install or the wrong store's files. Searching in "All ports" finds those too. It used to say "No matching ports".
 - OpenGL ES extensions aren't recorded: no rule needs them yet.

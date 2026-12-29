@@ -431,8 +431,7 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
                 if (listed.isNotEmpty() || consolePorts.isNotEmpty()) LinkText("See what's listed", first, onClick = toDetails)
             }
             showSource -> {
-                val fit = remember(port, answers) { s.device.check(port) }
-                val blocked = port.unavailable ?: fit.blocks.joinToString(" ").ifEmpty { null }
+                val blocked = port.unavailable
                 if (blocked != null) {
                     StatusLine(blocked, error)
                     if (page != GamePage.DETAILS) PrimaryButton("View installers", first, onClick = toDetails)
@@ -471,7 +470,7 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
             }
             else -> {
                 val fit = remember(port, answers) { s.device.check(port) }
-                val blocked = port.unavailable ?: fit.blocks.joinToString(" ").takeIf { fit.blocks.isNotEmpty() }
+                val blocked = port.unavailable
                 val stopped = journal[port.id]?.takeIf { paused || it.step != SetupStep.PREFLIGHT && it.status != SetupStatus.DONE }
                 val failed = jobs[actions.setupKey(port)]?.error ?: stopped?.error
                 val input = if (game.store == dev.porthub.store.Store.BACKUP) s.backups.inputFor(port) else null
@@ -484,7 +483,7 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
                     paused -> StatusLine(if (s.journal[port.id]?.step == SetupStep.PREFLIGHT) "Setup is paused before its download." else "Setup is paused. What's downloaded is kept.", warn)
                     stopped != null -> StatusLine("Setup stopped while ${stopped.step.doing}. Files that are right are kept.", warn)
                     game.isPlaceholder && input != null && input.needs.isNotBlank() -> StatusLine("Needs: ${input.needs}")
-                    fit.advice.isNotEmpty() -> StatusLine(fit.advice.joinToString(" "), warn)
+                    fit.warns -> StatusLine((fit.unmet + fit.advice).joinToString(" "), warn)
                     ownFolders[gameKey] != null && actions.ownFolder(port, game) != null -> StatusLine("From your own files in \"${ownFolders.getValue(gameKey).name}\".")
                     s.files.isDownloaded(game) -> StatusLine("The game files are already downloaded.")
                 }

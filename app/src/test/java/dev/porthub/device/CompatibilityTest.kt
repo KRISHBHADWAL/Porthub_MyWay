@@ -33,11 +33,11 @@ class CompatibilityTest {
 
     @Test fun unmetNeedsOfTheReleaseBeingInstalledBlock() {
         val c = check(retroid.copy(sdk = 29))
-        assertEquals(Fit.BLOCKED, c.fit)
-        assertEquals(listOf("Needs Android 11. This device has Android 10."), c.blocks)
-        assertEquals(Fit.BLOCKED, check(retroid.copy(abis = listOf("armeabi-v7a"))).fit)
-        assertEquals(Fit.BLOCKED, check(retroid.copy(vulkan = "1.0")).fit)
-        assertEquals(Fit.BLOCKED, check(retroid.copy(vulkan = DeviceProfile.NONE)).fit)
+        assertEquals(Fit.UNFIT, c.fit)
+        assertEquals(listOf("Needs Android 11. This device has Android 10."), c.unmet)
+        assertEquals(Fit.UNFIT, check(retroid.copy(abis = listOf("armeabi-v7a"))).fit)
+        assertEquals(Fit.UNFIT, check(retroid.copy(vulkan = "1.0")).fit)
+        assertEquals(Fit.UNFIT, check(retroid.copy(vulkan = DeviceProfile.NONE)).fit)
     }
 
     @Test fun needsReadFromAnotherReleaseOnlyAdvise() {
@@ -45,11 +45,11 @@ class CompatibilityTest {
         for (release in listOf(null, "v2")) {
             val c = check(old, release = release)
             assertEquals(Fit.LIMITED, c.fit)
-            assertTrue(c.blocks.isEmpty())
+            assertTrue(c.unmet.isEmpty())
             assertTrue("as of release v1" in c.advice.single())
         }
         // A recipe pinned to that very release is certain without asking; a moving tag never is.
-        assertEquals(Fit.BLOCKED, check(old, release = null, recipe = port.copy(apk = ApkSource(repo = "a/b", tag = "v1"))).fit)
+        assertEquals(Fit.UNFIT, check(old, release = null, recipe = port.copy(apk = ApkSource(repo = "a/b", tag = "v1"))).fit)
         val moving = rules(needs.copy(release = "continuous"))
         assertEquals(Fit.LIMITED, check(old, moving, null, port.copy(apk = ApkSource(repo = "a/b", tag = "continuous"))).fit)
     }
@@ -58,8 +58,8 @@ class CompatibilityTest {
         val game = port.copy(apk = ApkSource(packageName = "p"), windows = DesktopSpec("p", "PortHub/Game", "Game.exe", "PortHub/Saves"))
         fun of(d: DeviceProfile) = check(d, CompatibilityRules(), null, game)
         assertEquals(Fit.MEETS, of(retroid).fit)
-        assertEquals(listOf("Needs Android 12. This device has Android 11."), of(retroid.copy(sdk = 30)).blocks)
-        assertEquals(listOf("Needs Vulkan 1.1. This device has Vulkan 1.0."), of(retroid.copy(vulkan = "1.0")).blocks)
+        assertEquals(listOf("Needs Android 12. This device has Android 11."), of(retroid.copy(sdk = 30)).unmet)
+        assertEquals(listOf("Needs Vulkan 1.1. This device has Vulkan 1.0."), of(retroid.copy(vulkan = "1.0")).unmet)
         assertEquals(Fit.UNKNOWN, of(retroid.copy(vulkan = null)).fit)
     }
 
@@ -70,17 +70,17 @@ class CompatibilityTest {
 
         val glOnly = retroid.copy(gles = "3.0", vulkan = DeviceProfile.NONE)
         assertEquals(Fit.MEETS, of(glOnly, opengl = true).fit)
-        assertEquals(Fit.BLOCKED, of(glOnly, opengl = false).fit)
+        assertEquals(Fit.UNFIT, of(glOnly, opengl = false).fit)
         assertEquals(Fit.UNKNOWN, of(glOnly.copy(gles = null), opengl = true).fit)
         val oldGl = retroid.copy(gles = "2.0")
-        assertEquals(listOf("Needs OpenGL ES 3.0. This device has OpenGL ES 2.0."), of(oldGl, opengl = true).blocks)
+        assertEquals(listOf("Needs OpenGL ES 3.0. This device has OpenGL ES 2.0."), of(oldGl, opengl = true).unmet)
         assertEquals(Fit.MEETS, of(retroid, opengl = false).fit)
     }
 
     @Test fun whatIsntKnownNeverBlocks() {
         val c = check(retroid.copy(vulkan = null))
         assertEquals(Fit.UNKNOWN, c.fit)
-        assertTrue(c.blocks.isEmpty() && c.advice.isEmpty())
+        assertTrue(c.unmet.isEmpty() && c.advice.isEmpty())
         assertEquals(Fit.UNKNOWN, check(r = CompatibilityRules()).fit)
     }
 
@@ -90,13 +90,13 @@ class CompatibilityTest {
         assertEquals(Fit.MEETS, check(retroid.copy(model = "Other"), rules(needs).copy(issues = listOf(issue))).fit)
         assertEquals(Fit.TESTED, check(r = rules(needs).copy(tested = listOf(TestedRule("p", "Retroid Pocket 5", "2026-12-15")))).fit)
         val both = rules(needs).copy(tested = listOf(TestedRule("p", "Retroid Pocket 5", "2026-12-15")))
-        assertEquals("a need that isn't met beats an old test", Fit.BLOCKED, check(retroid.copy(sdk = 29), both).fit)
+        assertEquals("a need that isn't met beats an old test", Fit.UNFIT, check(retroid.copy(sdk = 29), both).fit)
     }
 
     @Test fun onlyTestedGraphicsNeedsBlock() {
         val said = NeedRule("p", vulkan = "1.3", evidence = "README")
         assertEquals(Fit.LIMITED, check(r = rules(needs).copy(needs = listOf(said))).fit)
-        assertEquals(Fit.BLOCKED, check(r = rules(needs).copy(needs = listOf(said.copy(tested = true)))).fit)
+        assertEquals(Fit.UNFIT, check(r = rules(needs).copy(needs = listOf(said.copy(tested = true)))).fit)
     }
 
     @Test fun aMissingCpuFeatureWarnsButNeverBlocks() {
@@ -153,7 +153,7 @@ class CompatibilityTest {
     @Test fun noVerifiedRecipeIsBlockedOnTheRetroidItWasTestedOn() {
         for (r in recipes.filter { it.verified && it.unavailable == null }) {
             val c = CompatibilityResolver.check(r, retroid, bundled, bundled.ports[r.id]?.release)
-            assertTrue("${r.id}: ${c.blocks + c.advice}", c.blocks.isEmpty() && c.advice.isEmpty())
+            assertTrue("${r.id}: ${c.unmet + c.advice}", c.unmet.isEmpty() && c.advice.isEmpty())
         }
     }
 
@@ -171,22 +171,22 @@ class CompatibilityTest {
     )
     private val hades = RecipeRepository.parse(File("../tools/hades-runner/recipe.json").readText()).single()
 
-    @Test fun aDriverWithoutWhatARunnerNeedsIsStopped() {
+    @Test fun aDriverWithoutWhatARunnerNeedsIsNamed() {
         for (id in listOf("holocure-windows", "otxo-windows", "hades2-macos")) {
             val recipe = recipes.single { it.id == id }
             val c = CompatibilityResolver.check(recipe, mali, bundled)
-            assertEquals(id, Fit.BLOCKED, c.fit)
-            assertTrue(c.blocks.single(), "Mali-G68 MC4" in c.blocks.single() && "Settings" in c.blocks.single())
-            assertTrue(id, CompatibilityResolver.check(recipe, able, bundled).let { it.blocks.isEmpty() && it.advice.isEmpty() })
+            assertEquals(id, Fit.UNFIT, c.fit)
+            assertTrue(c.unmet.single(), "Mali-G68 MC4" in c.unmet.single() && "Settings" in c.unmet.single())
+            assertTrue(id, CompatibilityResolver.check(recipe, able, bundled).let { it.unmet.isEmpty() && it.advice.isEmpty() })
         }
-        assertTrue("shaderClipDistance" in CompatibilityResolver.check(recipes.single { it.id == "otxo-windows" }, mali, bundled).blocks.single())
-        assertTrue("VK_KHR_push_descriptor" in CompatibilityResolver.check(recipes.single { it.id == "hades2-macos" }, mali, bundled).blocks.single())
+        assertTrue("shaderClipDistance" in CompatibilityResolver.check(recipes.single { it.id == "otxo-windows" }, mali, bundled).unmet.single())
+        assertTrue("VK_KHR_push_descriptor" in CompatibilityResolver.check(recipes.single { it.id == "hades2-macos" }, mali, bundled).unmet.single())
     }
 
     @Test fun otherGamesDontCareWhatThatDriverLacks() {
         for (id in listOf("etg-unity", "bomb-rush-cyberfunk-unity", "buckshot-roulette-godot")) {
             val c = CompatibilityResolver.check(recipes.single { it.id == id }, mali, bundled)
-            assertTrue("$id: $c", c.blocks.isEmpty() && c.advice.isEmpty())
+            assertTrue("$id: $c", c.unmet.isEmpty() && c.advice.isEmpty())
         }
     }
 
@@ -198,9 +198,9 @@ class CompatibilityTest {
         assertTrue(unsaid.advice.isEmpty())
     }
 
-    @Test fun aDriverThatWasntAskedNeverBlocks() {
+    @Test fun aDriverThatWasntAskedIsNeverHeldAgainstIt() {
         val game = recipes.single { it.id == "hades2-macos" }
-        assertTrue(CompatibilityResolver.check(game, retroid.copy(vulkanFeatures = null, vulkanExtensions = emptyList()), bundled).blocks.isEmpty())
+        assertTrue(CompatibilityResolver.check(game, retroid.copy(vulkanFeatures = null, vulkanExtensions = emptyList()), bundled).unmet.isEmpty())
         val windows = CompatibilityResolver.check(recipes.single { it.id == "otxo-windows" }, mali.copy(vulkanFeatures = null), bundled)
         assertEquals(Fit.UNKNOWN, windows.fit)
     }
@@ -210,11 +210,11 @@ class CompatibilityTest {
         val added = InstalledDriver("d", "PanVK", library = "vk.so", files = emptyMap(), bytes = 1, gpu = "Mali-G68 (Panfrost)", vulkan = "1.2.3",
             features = able.vulkanFeatures, extensions = able.vulkanExtensions, bc7 = false, bc3 = false)
         assertEquals("1.2", mali.with(added).vulkan)
-        assertTrue(CompatibilityResolver.check(game, mali.with(added), bundled).blocks.isEmpty())
+        assertTrue(CompatibilityResolver.check(game, mali.with(added), bundled).unmet.isEmpty())
         // One that lacks them too is named in the reason, not Android's own.
-        assertTrue("Panfrost" in CompatibilityResolver.check(game, mali.with(added.copy(features = mali.vulkanFeatures)), bundled).blocks.single())
+        assertTrue("Panfrost" in CompatibilityResolver.check(game, mali.with(added.copy(features = mali.vulkanFeatures)), bundled).unmet.single())
         // Added with an older PortHub, and not asked again yet.
-        assertTrue(CompatibilityResolver.check(game, mali.with(added.copy(features = null)), bundled).blocks.isEmpty())
+        assertTrue(CompatibilityResolver.check(game, mali.with(added.copy(features = null)), bundled).unmet.isEmpty())
     }
 
     @Test fun theProbesListOnlyCountsWhenItsComplete() {
@@ -230,16 +230,30 @@ class CompatibilityTest {
     @Test fun gamesWith32BitEnginesAreStoppedOn64BitOnlyDevices() {
         val only64 = retroid.copy(abis = listOf("arm64-v8a"))
         val gungeon = recipes.single { it.id == "etg-unity" }
-        assertEquals(Fit.BLOCKED, CompatibilityResolver.check(gungeon, only64, bundled).fit)
-        assertTrue(CompatibilityResolver.check(recipes.single { it.id == "megabonk-unity" }, only64, bundled).blocks.isEmpty())
+        assertEquals(Fit.UNFIT, CompatibilityResolver.check(gungeon, only64, bundled).fit)
+        assertTrue(CompatibilityResolver.check(recipes.single { it.id == "megabonk-unity" }, only64, bundled).unmet.isEmpty())
     }
 
-    @Test fun aBlockedRecipeSaysWhyInsteadOfOfferingSetup() {
-        val repo = RecipeRepository(recipes)
-        val game = LibraryGame(Store.STEAM, "274520", "Darkwood")
-        assertNull(repo.forGame(game).single { it.id == "darkwood-unity" }.unavailable)
-        repo.blocked = { "Needs a newer device." }
-        assertEquals("Needs a newer device.", repo.forGame(game).single { it.id == "darkwood-unity" }.unavailable)
+    /** The player decides: whatever a check finds, the game stays one that can be set up. */
+    @Test fun noDeviceCheckTakesSetupAway() {
+        val poor = mali.copy(sdk = 26, abis = listOf("x86"), vulkan = DeviceProfile.NONE, gles = "2.0", pageSize = 16384)
+        val repo = RecipeRepository(recipes + hades)
+        repo.runtime = { r -> RuntimeResolver.resolve(r, poor, bundled).recipe }
+        for ((app, id) in listOf("274520" to "darkwood-unity", "1608640" to "otxo-windows", "1145350" to "hades2-macos", "1145360" to "hades-vulkan")) {
+            val r = repo.forGame(LibraryGame(Store.STEAM, app, recipes.plus(hades).single { it.id == id }.game!!)).single { it.id == id }
+            assertNull(id, r.unavailable)
+            val c = CompatibilityResolver.check(r, poor, bundled)
+            assertTrue(id, c.warns && c.fit == Fit.UNFIT)
+        }
+    }
+
+    @Test fun hadesSaysWhatItNeeds() {
+        assertFalse(CompatibilityResolver.check(hades, able.copy(pageSize = 4096), bundled).warns)
+        fun said(d: DeviceProfile) = CompatibilityResolver.check(hades, d, bundled).unmet.single()
+        assertTrue("Android 12" in said(able.copy(sdk = 30)))
+        assertTrue("64-bit ARM" in said(able.copy(abis = listOf("armeabi-v7a"))))
+        assertTrue("Vulkan 1.1" in said(able.copy(vulkan = "1.0")))
+        assertTrue("16 KB" in said(able.copy(pageSize = 16384)))
     }
 
     // ------------------------------------------------------------------ drivers

@@ -122,9 +122,7 @@ class Services(app: Application) {
     val recipes = RecipeRepository(app)
     val device = dev.porthub.device.DeviceProfiles(app, appScope).also { d ->
         recipes.runtime = { r -> if (r.unity?.others.isNullOrEmpty()) r else d.runtime(r, gameSettings.runtime(r)).recipe }
-        // An installed game always keeps its Play button, whatever the rules say.
         recipes.testedCode = { g, r -> files.tested(g, r.id) == true }
-        recipes.blocked = { r -> d.blocked(r)?.takeUnless { isInstalled(r) } }
     }
     val drivers = dev.porthub.device.DriverRegistry(app, device, appScope).also { device.driver = it::chosen }
     val credits = dev.porthub.ports.CreditsRepository(app)

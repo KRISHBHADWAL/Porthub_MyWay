@@ -1485,13 +1485,12 @@ class Actions(private val ctx: Context) {
         }
         var fit = s.device.check(recipe)
         val installed = s.installer.isInstalled(s.installer.knownPackage(recipe))
-        if (!installed && fit.advice.isNotEmpty() && recipe.apk.repo != null) {
+        if (!installed && fit.warns && recipe.apk.repo != null) {
             s.jobs.update(key) { it.copy(message = "Checking this device") }
             // Offline or rate-limited: carry on with what's known; the install step looks it up again.
             val release = try { s.installer.resolve(recipe.apk).version } catch (e: java.io.IOException) { null }
             fit = s.device.check(recipe, release)
         }
-        check(fit.blocks.isEmpty()) { fit.blocks.joinToString(" ") }
         if (recipe.noSource && !installed && !s.device.acceptedNoSource(recipe)) {
             s.jobs.update(key) { it.copy(progress = null, message = "Waiting for your answer…") }
             val accepted = ask(
@@ -1503,11 +1502,11 @@ class Actions(private val ctx: Context) {
             check(accepted) { "Not set up: ${recipe.name} has no public source" }
             s.device.acceptNoSource(recipe)
         }
-        if (installed || fit.advice.isEmpty() || !s.device.warnings || s.device.wasWarned(recipe, fit)) return
+        if (installed || !fit.warns || !s.device.warnings || s.device.wasWarned(recipe, fit)) return
         s.jobs.update(key) { it.copy(progress = null, message = "Waiting for your answer…") }
         val answer = ask(
-            title = "${recipe.name} may not work here",
-            text = fit.advice.joinToString("\n\n") + "\n\nYou can still set it up and try.",
+            title = "${recipe.name} ${if (fit.unmet.isEmpty()) "may not work" else "probably won't work"} here",
+            text = (fit.unmet + fit.advice).joinToString("\n\n") + "\n\nYou can still set it up and try.",
             confirm = "Set up anyway"
         )
         check(answer) { "Not set up: it may not work on this device" }
@@ -1868,7 +1867,6 @@ class Actions(private val ctx: Context) {
 
         override val hades = object : dev.porthub.providers.HadesTools {
             private fun plan() = s.placer.plan(s.files.dir(game), fitted(recipe).data)
-            override fun incompatibility() = HadesSetup.incompatibility(ctx)
             override fun filesKnown(): Boolean {
                 if (!s.files.isDownloadedFor(game, requestFor(recipe, game))) return false
                 return HadesSetup.canReuse(ctx, plan()).also { known ->

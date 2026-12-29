@@ -58,6 +58,7 @@ class DeviceProfiles(private val context: Context, scope: CoroutineScope) {
             gles = if (gles > 0) "${gles shr 16}.${gles and 0xFFFF}" else null,
             vulkan = declaredVulkan(),
             cpuFeatures = runCatching { cpuFeatures(File("/proc/cpuinfo").readText()) }.getOrDefault(emptyList()),
+            pageSize = runCatching { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) }.getOrNull(),
             schema = DeviceProfile.SCHEMA,
         )
     }
@@ -126,12 +127,9 @@ class DeviceProfiles(private val context: Context, scope: CoroutineScope) {
 
     fun runtime(recipe: Recipe, wanted: String? = null) = RuntimeResolver.resolve(recipe, profile.value, rules, wanted)
 
-    /** Why this device certainly can't run [recipe]; null when it can, or when that isn't certain. */
-    fun blocked(recipe: Recipe): String? = check(recipe).blocks.takeIf { it.isNotEmpty() }?.joinToString(" ")
-
     // ------------------------------------------------------------- warnings
 
-    private fun warningKey(recipe: Recipe, c: Compatibility) = "warned_${recipe.id}_${(c.advice + profile.value.firmware).hashCode()}"
+    private fun warningKey(recipe: Recipe, c: Compatibility) = "warned_${recipe.id}_${(c.unmet + c.advice + profile.value.firmware).hashCode()}"
     /** The player already chose to go on despite exactly these warnings, on this firmware. */
     fun wasWarned(recipe: Recipe, c: Compatibility) = prefs.getBoolean(warningKey(recipe, c), false)
     fun markWarned(recipe: Recipe, c: Compatibility) = prefs.edit().putBoolean(warningKey(recipe, c), true).apply()
@@ -140,7 +138,7 @@ class DeviceProfiles(private val context: Context, scope: CoroutineScope) {
     fun acceptedNoSource(recipe: Recipe) = prefs.getBoolean("no_source_${recipe.id}", false)
     fun acceptNoSource(recipe: Recipe) = prefs.edit().putBoolean("no_source_${recipe.id}", true).apply()
 
-    /** Ask before setting up a game that may not work here. What's proven not to work is always stopped. */
+    /** Ask before setting up a game that may not work here. */
     var warnings: Boolean
         get() = prefs.getBoolean("warnings", true)
         set(value) = prefs.edit().putBoolean("warnings", value).apply()

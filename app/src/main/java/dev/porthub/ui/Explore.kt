@@ -265,6 +265,8 @@ internal fun DiscoverScreen(games: List<Shown>, rail: Boolean, menu: () -> Unit,
                     val game = item.game
                     val match = matches[game.key]
                     val testing = when {
+                        // Before anyone opens it: none of its installers has what it needs here.
+                        match == null && item.row.installable.isNotEmpty() && item.row.installable.all { fits[it] == Fit.UNFIT } -> Fit.UNFIT.label
                         match == null -> item.testing()
                         Refinement.DEVICE in requirements -> fits[match]?.label
                         match.verified -> "Tested by PortHub"

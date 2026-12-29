@@ -89,7 +89,7 @@ internal fun CompatibilityCard(game: LibraryGame, recipe: Recipe) {
         Fit.MEETS -> "Compatible" to PanelColors.good
         Fit.LIMITED -> "May not work" to MaterialTheme.colorScheme.tertiary
         Fit.UNKNOWN -> "Not known" to PanelColors.subtle
-        Fit.BLOCKED -> "Can't run it" to MaterialTheme.colorScheme.error
+        Fit.UNFIT -> "Probably won't run it" to MaterialTheme.colorScheme.error
     }
     val needs = device.rules.ports[recipe.id]?.takeIf { recipe.apk.repo != null }
     val byHand = device.rules.needs.filter { it.isFor(recipe) }
@@ -117,7 +117,7 @@ internal fun CompatibilityCard(game: LibraryGame, recipe: Recipe) {
             },
         ))
         // Why it can't run stays in view; tips open on a press.
-        if (fit.blocks.isNotEmpty()) FitText(fit.blocks.joinToString(" "), style = MaterialTheme.typography.bodyMedium, color = color)
+        if (fit.unmet.isNotEmpty()) FitText(fit.unmet.joinToString(" "), style = MaterialTheme.typography.bodyMedium, color = color)
         if (fit.advice.isNotEmpty()) FoldedText(fit.advice.joinToString(" "))
     }
 }
