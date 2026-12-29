@@ -1,11 +1,13 @@
 // Included by mtl.cpp and test_window.cpp with the Vulkan handles and dispatch in scope.
 #pragma once
 #include <algorithm>
+#include <condition_variable>
 #include <mutex>
 #include <vector>
 
 // ---- window present: the drawable is blitted into an Android swapchain image
 static std::mutex g_window_lock;
+static std::condition_variable g_window_cv;
 static ANativeWindow *g_window;
 static uint64_t g_window_id, g_surface_id;
 
@@ -13,6 +15,18 @@ extern "C" void m0_set_window(ANativeWindow *w) {
     std::lock_guard<std::mutex> l(g_window_lock);
     g_window = w;
     ++g_window_id;   // TERM followed by INIT can reuse the same address
+    g_window_cv.notify_all();
+}
+
+// The game doesn't know it's in the background, and would play on unseen at full speed.
+static void window_wait() {
+    std::unique_lock<std::mutex> l(g_window_lock);
+    g_window_cv.wait(l, [] { return g_window != nullptr; });
+}
+
+extern "C" int m0_has_window(void) {
+    std::lock_guard<std::mutex> l(g_window_lock);
+    return g_window != nullptr;
 }
 
 static VkSurfaceKHR g_surf;
