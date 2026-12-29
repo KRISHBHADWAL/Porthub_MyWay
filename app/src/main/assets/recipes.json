@@ -1676,13 +1676,13 @@
       },
       "apk": {
         "repo": "karasuchan89/dishonored-android",
-        "tag": "latest",
-        "assetPattern": "^Dishonored-Android-.*-lazy\\.apk$",
-        "packageName": "ch.plum.dishonoredrecomp"
+        "tag": "v0.1.13",
+        "assetPattern": "^Dishonored-Android-0\\.1\\.13-lazy\\.apk$",
+        "packageName": "dev.porthub.dishonored",
+        "directUrl": "https://github.com/karasuchan89/dishonored-android/releases/download/v0.1.13/Dishonored-Android-0.1.13-lazy.apk"
       },
       "data": {
-        "mode": "stage",
-        "target": "PortHub/Dishonored",
+        "mode": "private",
         "include": [
           "DishonoredGame/**",
           "Engine/**",
@@ -1697,14 +1697,20 @@
         "requiredFiles": [
           "Binaries/Win32/Dishonored.exe",
           "DishonoredGame/CookedPCConsole",
-          "Engine/Config"
-        ],
-        "besideDownload": true
+          "Engine/Config",
+          "Binaries/Win32/binkw32.dll",
+          "Binaries/Win32/PhysXLoader.dll",
+          "Binaries/Win32/PhysXCooking.dll",
+          "Binaries/Win32/PhysXCore.dll",
+          "Binaries/Win32/NxCharacter.dll"
+        ]
       },
-      "notes": "Early Android 10+ ARM64 port using on-device lazy translation and DXVK. Needs the PC DX9 build and Vulkan. Allow room for the staged data and any imported copy; first launch compiles the cache. Saves are kept by the port; PortHub does not configure cloud sync.",
+      "notes": "Android 10+ ARM64 compatibility port. Uses on-device x86 translation and DXVK. Requires the Windows DX9 files. First launch imports them to internal storage or SD and compiles a cache. Keep the ZIP until import finishes. Steam and folder setups need extra space for a ZIP. Saves stay local.",
       "experimental": true,
       "verified": false,
-      "unavailable": "Dishonored (Android Compatibility Port) still requires a separate folder selection. Automatic setup is pending."
+      "embed": {
+        "assetsDir": "porthub"
+      }
     },
     {
       "id": "openxray-stalker",

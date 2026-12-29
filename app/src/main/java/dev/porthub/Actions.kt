@@ -34,6 +34,7 @@ import dev.porthub.ports.EsdeExport
 import dev.porthub.ports.GlobalTouch
 import dev.porthub.ports.GlobalTouchSync
 import dev.porthub.ports.Recipe
+import dev.porthub.ports.DishonoredSetup
 import dev.porthub.ports.HadesSetup
 import dev.porthub.ports.HadesSaves
 import dev.porthub.providers.ApkProvider
@@ -715,7 +716,10 @@ class Actions(private val ctx: Context) {
                 s.jobs.update(key) { it.copy(message = "Waiting until files are deleted") }
                 s.jobs.state.first { !deleting(it) }
             }
-            val ready = provider.ready(Host(game, recipe, key), refreshSteam)
+            // Dishonored imports the selected ZIP directly. Validate it during build, without
+            // copying gigabytes to private storage or touching an existing store download.
+            val linked = recipe.id == DishonoredSetup.ID && ownFolder(recipe, game)?.zip == true
+            val ready = linked || provider.ready(Host(game, recipe, key), refreshSteam)
             if (recipe.needsGameFiles && !ready) {
                 val own = ownFolder(recipe, game)
                 val step1 = when {
@@ -1016,6 +1020,13 @@ class Actions(private val ctx: Context) {
                     .apply { st.extras.forEach { (k, v) -> putExtra(k, v) } }
             }
             ?: s.installer.launchIntent(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return false
+        if (recipe.embed != null && recipe.id == DishonoredSetup.ID) {
+            val cert = s.unityBuilder.signingCertificate() ?: return false
+            if (android.os.Build.VERSION.SDK_INT < 29 || pkg != DishonoredSetup.PACKAGE ||
+                game?.steamAppId != DishonoredSetup.APP ||
+                !ctx.packageManager.hasSigningCertificate(pkg, cert, android.content.pm.PackageManager.CERT_INPUT_RAW_X509)) return false
+            DishonoredSetup.grant(ctx, intent, s.vault.source(game)?.takeIf { it.zip }?.uri)
+        }
         if (recipe.hadesAudio != null) {
             val cert = s.unityBuilder.signingCertificate() ?: return false
             if (pkg != HadesSetup.PACKAGE || android.os.Build.VERSION.SDK_INT < 30 ||
@@ -1881,6 +1892,28 @@ class Actions(private val ctx: Context) {
 
             override suspend fun build(progress: (Float?, String) -> Unit): java.io.File {
                 val key = key(SetupPart.APP)
+                if (recipe.id == DishonoredSetup.ID) {
+                    check(game.steamAppId == DishonoredSetup.APP)
+                    val archive = ownFolder(recipe, game)?.takeIf { it.zip }
+                    val plan = if (archive == null) {
+                        checkedBuild(game, recipe, key)
+                        s.placer.plan(s.files.dir(game), recipe.data).also {
+                            DishonoredSetup.checkArchive(it.missing)
+                        }
+                    } else null
+                    val (input, root) = if (archive != null) {
+                        withContext(Dispatchers.IO) {
+                            s.vault.list(archive) {}.use { listing ->
+                                val build = LocalCheck.find(listing.files, recipe, requestFor(recipe, game),
+                                    game.name, false, listing::read)
+                                DishonoredSetup.checkArchive(build.missing)
+                                build.bytes to build.root
+                            }
+                        }
+                    } else requireNotNull(plan).totalBytes to ""
+                    downloadBaseApk(recipe, key)
+                    return DishonoredSetup.build(ctx, recipe, plan, input, root, archive?.uri, s.embedBuilder, progress)
+                }
                 checkedBuild(game, recipe, key)
                 val plan = s.placer.plan(s.files.dir(game), recipe.data)
                 check(plan.missing.isEmpty()) { "Missing ${plan.missing.joinToString()}. Is the download complete?" }
@@ -1907,6 +1940,7 @@ class Actions(private val ctx: Context) {
                 } finally {
                     apk.delete()
                 }
+                if (recipe.id == DishonoredSetup.ID && ownFolder(recipe, game)?.zip == true) return ""
                 return afterPlaced(game, key(SetupPart.APP))
             }
         }

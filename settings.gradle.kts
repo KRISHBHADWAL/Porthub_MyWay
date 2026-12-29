@@ -30,3 +30,7 @@ project(":windows-template").projectDir = file("tools/windows-runner/template")
 // Template APK for Godot games (see tools/godot-runner/template).
 include(":godot-template")
 project(":godot-template").projectDir = file("tools/godot-runner/template")
+
+include(":dishonored-template", ":dishonored-stubs")
+project(":dishonored-template").projectDir = file("tools/dishonored")
+project(":dishonored-stubs").projectDir = file("tools/dishonored/stubs")

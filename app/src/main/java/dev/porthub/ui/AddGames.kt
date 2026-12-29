@@ -753,7 +753,9 @@ private fun ColumnScope.Verdict(
     val fit = remember(profile, m) { s.device.check(m.recipe) }
     var free by remember(m) { mutableLongStateOf(s.imports.freeSpace(m.game)) }
     androidx.lifecycle.compose.LifecycleResumeEffect(m) { free = s.imports.freeSpace(m.game); onPauseOrDispose { } }
-    val full = m.bytes >= free
+    // The Dishonored importer can use removable storage, even when internal storage is full.
+    val directZip = source.zip && m.recipe.id == dev.porthub.ports.DishonoredSetup.ID
+    val full = !directZip && m.bytes >= free
     val original by s.imports.original.collectAsStateWithLifecycle()
     val good = m.verdict == LocalMatch.Verdict.READY
     val doubt = m.doubt(original)
@@ -803,7 +805,8 @@ private fun ColumnScope.Verdict(
                 (original as? OriginalState.Comparing)?.let { CheckRow(Mark.BUSY, it.part?.let { p -> "Comparing with the store's original, ${(p * 100).toInt()}%" } ?: "Looking for the store's list of files\u2026") }
                 if (same != null) SameAsOriginal(same)
                 Line()
-                StorageNeed(m.bytes, free)
+                if (directZip) Under("Allow " + formatSize(m.bytes) + " plus space for the cache on internal storage or SD.")
+                else StorageNeed(m.bytes, free)
             }
         }
         // A note of its own, not one of the checks: it isn't something that went wrong.
