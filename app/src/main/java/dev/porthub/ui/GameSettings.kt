@@ -125,7 +125,7 @@ internal fun GameSettingsPage(
     var driversChanged by remember { mutableIntStateOf(0) }
     // Null until the app has answered. Sent on every visit, like the settings.
     val status by produceState<Result<PortStatus?>?>(null, r.id, driversChanged, here) {
-        if (here) value = Result.success((if (ownDriver) actions.sendDriver(r) else null) ?: actions.portStatus(r))
+        if (here) value = Result.success((if (ownDriver) actions.sendDriver(r) else null) ?: actions.settingsStatus(r))
     }
     val modFolder = remember(r, game) { actions.mods(game, r) }
     val modInstaller = remember(r) { actions.modInstaller(r) }

@@ -63,6 +63,16 @@ data class PortSave(val path: String, val size: Long, val modified: Long) {
  */
 class PortBridge(private val context: Context, private val scope: CoroutineScope) {
 
+    /** Return only the pinned current signer. [trusted] checks the package and provider again at each call. */
+    fun standaloneCertificate(pkg: String, pin: String): ByteArray? {
+        if (Build.VERSION.SDK_INT < 28) return null
+        return runCatching {
+            val info = context.packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
+            val certificates = info.signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray() }
+            pinnedCertificate(certificates, pin)
+        }.getOrNull()
+    }
+
     /** Whether [authority] belongs to [pkg], and [pkg] is signed with [certificate]. */
     fun trusted(pkg: String, authority: String, certificate: ByteArray?): Boolean = Build.VERSION.SDK_INT >= 28 && certificate != null &&
         context.packageManager.resolveContentProvider(authority, 0)?.packageName == pkg &&
@@ -259,6 +269,9 @@ class PortBridge(private val context: Context, private val scope: CoroutineScope
     }
 
     companion object {
+        internal fun pinnedCertificate(signers: List<ByteArray>, pin: String): ByteArray? =
+            signers.singleOrNull()?.takeIf { sha256(it).equals(pin, ignoreCase = true) }
+
         const val PROTOCOL = "protocol"
         const val METHODS = "methods"
         private const val WRITE_NEW = android.os.ParcelFileDescriptor.MODE_WRITE_ONLY or android.os.ParcelFileDescriptor.MODE_CREATE or android.os.ParcelFileDescriptor.MODE_TRUNCATE
