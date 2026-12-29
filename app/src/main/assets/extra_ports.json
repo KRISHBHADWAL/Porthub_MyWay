@@ -6255,7 +6255,8 @@
    "originalSystems": [
     "PlayStation 4"
    ],
-   "notes": "Unofficial P.T. port for Android with customizable touch controls and controller support. Requires your own game files."
+   "notes": "Requires your own PS4 P.T. package (.pkg). The reference release is the US version CUSA01127. Allow about 1.4 GB for game files plus temporary space.",
+   "apkPattern": "^pt4droid-v[0-9A-Za-z.-]+-arm64\\.apk$"
   },
   {
    "id": "x-phobos665-rainbow-six-three-recomp-tom-clancy-s-rainbow-six-3",

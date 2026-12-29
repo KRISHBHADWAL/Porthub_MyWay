@@ -471,6 +471,10 @@
   "pick": "file",
   "needs": "The Paper Mario (USA) ROM; assets are extracted on the device."
  },
+ "xhyn-ph/pt4droid": {
+  "pick": "file",
+  "needs": "Requires your own PS4 P.T. package (.pkg). The reference release is the US version CUSA01127. Allow about 1.4 GB for game files plus temporary space."
+ },
  "izzy2lost/perfect_dark": {
   "pick": "file",
   "needs": "The NTSC ROM, named pd.ntsc-final.z64."
