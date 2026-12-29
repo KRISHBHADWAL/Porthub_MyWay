@@ -142,9 +142,11 @@ class CompatibilityTest {
 
     @Test fun everyBundledRuleNamesARecipe() {
         val ids = recipes.map { it.id }.toSet()
-        val named = bundled.ports.keys + bundled.needs.map { it.recipe } + bundled.issues.map { it.recipe } + bundled.tested.map { it.recipe }
+        val named = bundled.ports.keys + bundled.needs.mapNotNull { it.recipe } + bundled.issues.map { it.recipe } + bundled.tested.map { it.recipe }
         assertEquals(emptySet<String>(), named.toSet() - ids)
         assertTrue(bundled.ports.size > 80)
+        assertTrue("each need is about one recipe or one runner", bundled.needs.all { (it.recipe == null) != (it.runner == null) })
+        assertEquals(emptySet<String>(), bundled.needs.mapNotNull { it.runner }.toSet() - NeedRule.RUNNERS)
         assertTrue((bundled.needs.map { it.evidence } + bundled.issues.map { it.evidence }).all { it.isNotBlank() })
     }
 
@@ -153,6 +155,76 @@ class CompatibilityTest {
             val c = CompatibilityResolver.check(r, retroid, bundled, bundled.ports[r.id]?.release)
             assertTrue("${r.id}: ${c.blocks + c.advice}", c.blocks.isEmpty() && c.advice.isEmpty())
         }
+    }
+
+    // ------------------------------------------------- what the graphics driver can do
+
+    /** What PortHub's probe said on a phone with a Mali-G68 (Android 13, driver r32p1), 2026-12-30. */
+    private val mali = retroid.copy(
+        model = "22101316UG", gpu = "Mali-G68 MC4", bc7 = false, bc3 = false,
+        vulkanFeatures = listOf("robustBufferAccess", "geometryShader", "shaderStorageImageWriteWithoutFormat", "depthClamp", "depthBiasClamp", "sampleRateShading"),
+        vulkanExtensions = listOf("VK_KHR_swapchain", "VK_EXT_transform_feedback"),
+    )
+    /** One with everything the bundled rules ask for, like the Retroid's and the Thor's. */
+    private val able = retroid.copy(
+        bc7 = true, bc3 = true, vulkanFeatures = bundled.needs.flatMap { it.features }, vulkanExtensions = bundled.needs.flatMap { it.extensions } + "VK_KHR_swapchain",
+    )
+    private val hades = RecipeRepository.parse(File("../tools/hades-runner/recipe.json").readText()).single()
+
+    @Test fun aDriverWithoutWhatARunnerNeedsIsStopped() {
+        for (id in listOf("holocure-windows", "otxo-windows", "hades2-macos")) {
+            val recipe = recipes.single { it.id == id }
+            val c = CompatibilityResolver.check(recipe, mali, bundled)
+            assertEquals(id, Fit.BLOCKED, c.fit)
+            assertTrue(c.blocks.single(), "Mali-G68 MC4" in c.blocks.single() && "Settings" in c.blocks.single())
+            assertTrue(id, CompatibilityResolver.check(recipe, able, bundled).let { it.blocks.isEmpty() && it.advice.isEmpty() })
+        }
+        assertTrue("shaderClipDistance" in CompatibilityResolver.check(recipes.single { it.id == "otxo-windows" }, mali, bundled).blocks.single())
+        assertTrue("VK_KHR_push_descriptor" in CompatibilityResolver.check(recipes.single { it.id == "hades2-macos" }, mali, bundled).blocks.single())
+    }
+
+    @Test fun otherGamesDontCareWhatThatDriverLacks() {
+        for (id in listOf("etg-unity", "bomb-rush-cyberfunk-unity", "buckshot-roulette-godot")) {
+            val c = CompatibilityResolver.check(recipes.single { it.id == id }, mali, bundled)
+            assertTrue("$id: $c", c.blocks.isEmpty() && c.advice.isEmpty())
+        }
+    }
+
+    @Test fun hadesWarnsWithoutItsTexturesAndNeedsOnlyOneKind() {
+        assertEquals(Fit.LIMITED, CompatibilityResolver.check(hades, mali, bundled).fit)
+        assertEquals("BC3 will do", emptyList<String>(), CompatibilityResolver.check(hades, able.copy(bc7 = false), bundled).advice)
+        val unsaid = CompatibilityResolver.check(hades, able.copy(bc7 = false, bc3 = null), bundled)
+        assertEquals(Fit.UNKNOWN, unsaid.fit)
+        assertTrue(unsaid.advice.isEmpty())
+    }
+
+    @Test fun aDriverThatWasntAskedNeverBlocks() {
+        val game = recipes.single { it.id == "hades2-macos" }
+        assertTrue(CompatibilityResolver.check(game, retroid.copy(vulkanFeatures = null, vulkanExtensions = emptyList()), bundled).blocks.isEmpty())
+        val windows = CompatibilityResolver.check(recipes.single { it.id == "otxo-windows" }, mali.copy(vulkanFeatures = null), bundled)
+        assertEquals(Fit.UNKNOWN, windows.fit)
+    }
+
+    @Test fun aDriverThePlayerAddedCounts() {
+        val game = recipes.single { it.id == "otxo-windows" }
+        val added = InstalledDriver("d", "PanVK", library = "vk.so", files = emptyMap(), bytes = 1, gpu = "Mali-G68 (Panfrost)", vulkan = "1.2.3",
+            features = able.vulkanFeatures, extensions = able.vulkanExtensions, bc7 = false, bc3 = false)
+        assertEquals("1.2", mali.with(added).vulkan)
+        assertTrue(CompatibilityResolver.check(game, mali.with(added), bundled).blocks.isEmpty())
+        // One that lacks them too is named in the reason, not Android's own.
+        assertTrue("Panfrost" in CompatibilityResolver.check(game, mali.with(added.copy(features = mali.vulkanFeatures)), bundled).blocks.single())
+        // Added with an older PortHub, and not asked again yet.
+        assertTrue(CompatibilityResolver.check(game, mali.with(added.copy(features = null)), bundled).blocks.isEmpty())
+    }
+
+    @Test fun theProbesListOnlyCountsWhenItsComplete() {
+        val said = mapOf("vulkan.feature" to listOf("depthClamp", "alphaToOne"))
+        assertNull(DeviceProfiles.features(said))
+        assertEquals(listOf("alphaToOne", "depthClamp"), DeviceProfiles.features(said + ("vulkan.features" to listOf("1"))))
+        assertEquals(emptyList<String>(), DeviceProfiles.features(mapOf("vulkan.features" to listOf("1"))))
+        assertEquals("fillModeNonSolid, shaderClipDistance, shaderCullDistance, VK_KHR_push_descriptor, VK_EXT_extended_dynamic_state", DeviceProfiles.missing(mali, bundled))
+        assertNull(DeviceProfiles.missing(able, bundled))
+        assertNull(DeviceProfiles.missing(retroid, bundled))
     }
 
     @Test fun gamesWith32BitEnginesAreStoppedOn64BitOnlyDevices() {

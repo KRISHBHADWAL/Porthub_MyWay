@@ -82,8 +82,8 @@ private fun Facts(facts: List<Fact>) = Column {
 @Composable
 internal fun CompatibilityCard(game: LibraryGame, recipe: Recipe) {
     val device = PortHubApp.services.device
-    val profile by device.profile.collectAsStateWithLifecycle()
-    val fit = remember(recipe, profile) { device.check(recipe) }
+    val answers by device.answers.collectAsStateWithLifecycle()
+    val fit = remember(recipe, answers) { device.check(recipe) }
     val (word, color) = when (fit.fit) {
         Fit.TESTED -> "Tested" to PanelColors.good
         Fit.MEETS -> "Compatible" to PanelColors.good
@@ -92,7 +92,7 @@ internal fun CompatibilityCard(game: LibraryGame, recipe: Recipe) {
         Fit.BLOCKED -> "Can't run it" to MaterialTheme.colorScheme.error
     }
     val needs = device.rules.ports[recipe.id]?.takeIf { recipe.apk.repo != null }
-    val byHand = device.rules.needs.filter { it.recipe == recipe.id }
+    val byHand = device.rules.needs.filter { it.isFor(recipe) }
     val graphics = listOfNotNull(
         (needs?.gles ?: byHand.firstNotNullOfOrNull { it.gles })?.let { "OpenGL ES $it" },
         (needs?.vulkan ?: byHand.firstNotNullOfOrNull { it.vulkan })?.let { "Vulkan $it" },

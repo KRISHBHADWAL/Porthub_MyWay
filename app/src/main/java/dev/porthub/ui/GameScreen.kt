@@ -123,7 +123,8 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
         ?: run { Text("Game not found in your library."); return }
 
     val runtimeChanges by s.gameSettings.runtimeChanges.collectAsStateWithLifecycle()
-    val offers = remember(game, catalogPorts, runtimeChanges) { Offers.forGame(game, s.recipes, s.catalog.matchesFor(game.name)) }
+    val answers by s.device.answers.collectAsStateWithLifecycle()
+    val offers = remember(game, catalogPorts, runtimeChanges, answers) { Offers.forGame(game, s.recipes, s.catalog.matchesFor(game.name)) }
     val recipes = remember(offers) { offers.recipes + offers.generic.mapNotNull { Actions.genericRecipe(it, game) } }
     // Fully automatic installers lead; the others fold away as alternatives.
     val (primaryRecipes, alternativeRecipes) = remember(recipes) { Offers.primaryAndAlternatives(recipes) }
@@ -430,8 +431,7 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
                 if (listed.isNotEmpty() || consolePorts.isNotEmpty()) LinkText("See what's listed", first, onClick = toDetails)
             }
             showSource -> {
-                val profile by s.device.profile.collectAsStateWithLifecycle()
-                val fit = remember(port, profile) { s.device.check(port) }
+                val fit = remember(port, answers) { s.device.check(port) }
                 val blocked = port.unavailable ?: fit.blocks.joinToString(" ").ifEmpty { null }
                 if (blocked != null) {
                     StatusLine(blocked, error)
@@ -470,8 +470,7 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
                 if (installedRecipes.size > 1 && page != GamePage.DETAILS) LinkText("${dev.porthub.ports.PortNames.short(selected.name, game.name, repoOf(selected))} / ${installedRecipes.size} installed", onClick = toDetails)
             }
             else -> {
-                val profile by s.device.profile.collectAsStateWithLifecycle()
-                val fit = remember(port, profile) { s.device.check(port) }
+                val fit = remember(port, answers) { s.device.check(port) }
                 val blocked = port.unavailable ?: fit.blocks.joinToString(" ").takeIf { fit.blocks.isNotEmpty() }
                 val stopped = journal[port.id]?.takeIf { paused || it.step != SetupStep.PREFLIGHT && it.status != SetupStatus.DONE }
                 val failed = jobs[actions.setupKey(port)]?.error ?: stopped?.error

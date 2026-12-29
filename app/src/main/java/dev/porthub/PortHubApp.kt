@@ -126,7 +126,7 @@ class Services(app: Application) {
         recipes.testedCode = { g, r -> files.tested(g, r.id) == true }
         recipes.blocked = { r -> d.blocked(r)?.takeUnless { isInstalled(r) } }
     }
-    val drivers = dev.porthub.device.DriverRegistry(app, device, appScope)
+    val drivers = dev.porthub.device.DriverRegistry(app, device, appScope).also { device.driver = it::chosen }
     val credits = dev.porthub.ports.CreditsRepository(app)
     val catalog = Catalog(app, http)
     val backups = Backups(app, recipes, catalog)

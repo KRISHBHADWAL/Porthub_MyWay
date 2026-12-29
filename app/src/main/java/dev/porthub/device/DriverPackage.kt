@@ -33,6 +33,11 @@ data class InstalledDriver(
     val info: String? = null,
     /** The firmware it was tested on. A system update can change what it relies on, so it's tested again then. */
     val testedOn: String = "",
+    /** What it can do, as in [DeviceProfile]. Null [features]: it was tested before PortHub asked. */
+    val features: List<String>? = null,
+    val extensions: List<String> = emptyList(),
+    val bc7: Boolean? = null,
+    val bc3: Boolean? = null,
 )
 
 /**

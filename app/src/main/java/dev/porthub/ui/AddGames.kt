@@ -286,7 +286,7 @@ internal fun SupportedGamesScreen(back: () -> Unit, open: (String) -> Unit) {
     val games = importable()
     val state by s.imports.state.collectAsStateWithLifecycle()
     val waiting = (state as? ImportState.Checked)?.source
-    val profile by s.device.profile.collectAsStateWithLifecycle()
+    val answers by s.device.answers.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     /** The filters that are on. A game has to pass all of them. */
     var picks by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -296,7 +296,7 @@ internal fun SupportedGamesScreen(back: () -> Unit, open: (String) -> Unit) {
     var at by rememberSaveable { mutableStateOf<String?>(null) }
     var needs by rememberSaveable { mutableStateOf(false) }
     var guide by rememberSaveable { mutableStateOf(false) }
-    val fits = remember(games, profile) { games.associate { it.game.key to s.device.check(it.recipe).fit } }
+    val fits = remember(games, answers) { games.associate { it.game.key to s.device.check(it.recipe).fit } }
     val shown = remember(games, fits, query, picks, backwards) {
         val search = GameSearch(query)
         games.filter { g ->
@@ -749,8 +749,8 @@ private fun ColumnScope.Verdict(
 ) {
     val s = PortHubApp.services
     val os = m.recipe.platform.label
-    val profile by s.device.profile.collectAsStateWithLifecycle()
-    val fit = remember(profile, m) { s.device.check(m.recipe) }
+    val answers by s.device.answers.collectAsStateWithLifecycle()
+    val fit = remember(answers, m) { s.device.check(m.recipe) }
     var free by remember(m) { mutableLongStateOf(s.imports.freeSpace(m.game)) }
     androidx.lifecycle.compose.LifecycleResumeEffect(m) { free = s.imports.freeSpace(m.game); onPauseOrDispose { } }
     val full = m.bytes >= free

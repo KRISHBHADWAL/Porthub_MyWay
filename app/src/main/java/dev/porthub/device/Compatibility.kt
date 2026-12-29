@@ -39,9 +39,21 @@ data class DeviceProfile(
     val bc3: Boolean? = null,
     val bc3Srgb: Boolean? = null,
     val glesDriver: String? = null,
+    /** The core features the Vulkan driver has, in Vulkan's names ("shaderClipDistance"). Null: not known. */
+    val vulkanFeatures: List<String>? = null,
 ) {
+    /** This device as a game sees it that uses [driver] instead of Android's own. */
+    fun with(driver: InstalledDriver) = copy(
+        gpu = driver.gpu ?: gpu, vulkan = driver.vulkan?.split('.')?.take(2)?.joinToString(".") ?: vulkan,
+        vulkanDriver = driver.name, vulkanExtensions = driver.extensions, vulkanFeatures = driver.features,
+        bc7 = driver.bc7, bc3 = driver.bc3, bc7Srgb = null, bc3Srgb = null,
+    )
+
+    /** Whether the Vulkan driver can read a texture format of [NeedRule.textures]. Null: not known. */
+    fun reads(texture: String): Boolean? = when (texture) { "BC7" -> bc7; "BC3" -> bc3; else -> null }
+
     companion object {
-        const val SCHEMA = 4
+        const val SCHEMA = 5
         const val NONE = "none"
     }
 }
@@ -62,9 +74,29 @@ data class PortNeeds(
  * A need written down by hand. For graphics, [tested] is when PortHub's own runner has it; otherwise it's what the port's
  * page says. [cpu] is a processor feature that [release] was seen to crash without; a later release may not need it.
  * [gpu] is how the graphics chip's name has to start ("Adreno"), as the port's author says.
+ *
+ * It's about one [recipe], or about every game on a [runner] of ours: "windows", "macos" or "hades". A runner's rule holds
+ * for the games added to it later. The Vulkan version says little about what a driver can do, so a rule can also name the
+ * [features] and [extensions] it can't do without, and the PC [textures] ("BC7", "BC3") of which it needs any one.
  */
 @Serializable
-data class NeedRule(val recipe: String, val vulkan: String? = null, val gles: String? = null, val cpu: String? = null, val gpu: String? = null, val release: String? = null, val tested: Boolean = false, val evidence: String)
+data class NeedRule(
+    val recipe: String? = null, val runner: String? = null, val vulkan: String? = null, val gles: String? = null,
+    val features: List<String> = emptyList(), val extensions: List<String> = emptyList(), val textures: List<String> = emptyList(),
+    val cpu: String? = null, val gpu: String? = null, val release: String? = null, val tested: Boolean = false, val evidence: String,
+) {
+    fun isFor(r: Recipe) = if (runner != null) runner == runnerOf(r) else recipe == r.id
+
+    companion object {
+        val RUNNERS = setOf("windows", "macos", "hades")
+        fun runnerOf(r: Recipe): String? = when {
+            r.windows != null -> "windows"
+            r.macos != null -> "macos"
+            r.hadesAudio != null -> "hades"
+            else -> null
+        }
+    }
+}
 
 /** Something seen to go wrong with [recipe] on [model]. */
 @Serializable
@@ -151,10 +183,30 @@ object CompatibilityResolver {
             }
             if (!recipe.unity?.gles3.isNullOrEmpty()) graphics("OpenGL ES", "3.0", device.gles, certain = true, source = "")
         }
-        rules.needs.filter { it.recipe == recipe.id }.forEach { n ->
+        rules.needs.filter { it.isFor(recipe) }.forEach { n ->
             val source = if (n.tested) "" else " (says the port's page)"
             graphics("Vulkan", n.vulkan, device.vulkan, n.tested, source)
             graphics("OpenGL ES", n.gles, device.gles, n.tested, source)
+            val out = if (n.tested) blocks else advice
+            val driver = "This device's graphics driver" + device.gpu?.let { " ($it)" }.orEmpty()
+            val other = if (recipe.drivers && device.sdk >= 28 && "arm64-v8a" in device.abis) " Another graphics driver, added in Settings, may help." else ""
+            if (n.features.isNotEmpty() || n.extensions.isNotEmpty()) {
+                known = true
+                val lacks = mutableListOf<String>()
+                // Every driver that draws on the screen has an extension, so an empty list means nobody asked.
+                if (device.vulkanFeatures == null && n.features.isNotEmpty() || device.vulkanExtensions.isEmpty() && n.extensions.isNotEmpty()) unknown = true
+                device.vulkanFeatures?.let { has -> lacks += n.features.filter { it !in has } }
+                device.vulkanExtensions.takeIf { it.isNotEmpty() }?.let { has -> lacks += n.extensions.filter { it !in has } }
+                if (lacks.isNotEmpty()) out += "$driver lacks something this game can't run without: ${lacks.joinToString()}.$other"
+            }
+            if (n.textures.isNotEmpty()) {
+                known = true
+                val reads = n.textures.map(device::reads)
+                if (true !in reads) {
+                    if (null in reads) unknown = true
+                    else out += "$driver says it can't read this game's pictures (${n.textures.joinToString(" or ")}), so they may be missing or the game may close.$other"
+                }
+            }
             if (n.gpu != null) {
                 known = true
                 val chip = device.gpu

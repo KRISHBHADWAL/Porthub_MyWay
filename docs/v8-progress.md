@@ -1138,3 +1138,17 @@ Compared with the code, not yet started. The order of the plan (port checks, the
 - Added as unverified: The Forest, Resident Evil 2 and Resident Evil 7. Nobody here has set them up yet.
 - Still without a full Set up of our own: System Shock and Singularity (GOG), Prison Architect (Steam).
 - Solar 2 stays out until launcher build 21 is published.
+
+### What the graphics driver can do (2026-12-30, branch claude/device-check, not released)
+
+Step 1 of the Mali and Exynos plan. The Vulkan version says little: a Mali-G68 has 1.1, and the Windows runner and Hades II can't start on it.
+
+- `libgpuprobe.so` also lists the driver's core Vulkan features. The list only counts when it's complete (`vulkan.features=1`). `DeviceProfile.SCHEMA` is 5, so every device is asked again once.
+- A need in `compatibility.json` can be about a `runner` ("windows", "macos", "hades") instead of one recipe, and can name `features`, `extensions` and `textures` (any one of them will do). Games added to a runner later get its needs by themselves.
+- **Windows runner:** what DXVK 1.10.3 asks for at every Direct3D level. Higher levels ask for more, so a driver can pass this and still be refused. **macOS runner:** the two extensions it always turns on. Both block Set up.
+- **Hades** only warns when the driver says it reads neither BC7 nor BC3. It plays on a Galaxy S24 FE (Xclipse 940), and what that driver says about BC3 isn't known. Make it block once a report settles that.
+- The driver the player chose for a game is the one that's checked. Drivers added earlier are tested again once to learn what they can do.
+- "Vulkan driver lacks" in the hardware report names what any of our rules ask for and the driver doesn't have.
+- `DeviceProfiles.answers` counts up when the device is looked at again or a driver is added, removed or chosen. Lists and game pages use it: before, they kept the old answer until PortHub was restarted.
+- Searching in "All ports" also finds games this device can't run, marked "Can't be set up". It used to say "No matching ports".
+- OpenGL ES extensions aren't recorded: no rule needs them yet.

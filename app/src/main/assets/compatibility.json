@@ -8,10 +8,22 @@
    "evidence": "its VP9 video decoder runs vpx_convolve8_horiz_neon_i8mm unchecked: SIGILL at the intro on our Retroid Pocket 5 (Snapdragon 865), 2026-12-16"
   },
   {
-   "recipe": "hades2-macos",
+   "runner": "macos",
    "vulkan": "1.1",
+   "extensions": ["VK_KHR_push_descriptor", "VK_EXT_extended_dynamic_state"],
    "tested": true,
-   "evidence": "tools/macos-runner/src/mtl.cpp asks for Vulkan 1.1; plays on the Retroid Pocket 5, which has exactly 1.1"
+   "evidence": "tools/macos-runner/src/mtl.cpp asks for Vulkan 1.1 and always turns on both extensions; plays on the Retroid Pocket 5, which has exactly 1.1 and both"
+  },
+  {
+   "runner": "windows",
+   "features": ["robustBufferAccess", "geometryShader", "shaderStorageImageWriteWithoutFormat", "depthClamp", "depthBiasClamp", "fillModeNonSolid", "sampleRateShading", "shaderClipDistance", "shaderCullDistance"],
+   "tested": true,
+   "evidence": "DXVK 1.10.3, src/d3d11/d3d11_device.cpp GetDeviceFeatures: without these it refuses every Direct3D level. It wants textureCompressionBC too, which the runner answers for. Higher levels want more, and the games' own lowest level isn't known, so those aren't here"
+  },
+  {
+   "runner": "hades",
+   "textures": ["BC7", "BC3"],
+   "evidence": "the engine's packages are BC7 (720p) or BC3. A warning only: Hades plays on a Galaxy S24 FE (Xclipse 940), and nobody has written down what its driver says about BC3"
   },
   {
    "recipe": "darkwood-unity",
