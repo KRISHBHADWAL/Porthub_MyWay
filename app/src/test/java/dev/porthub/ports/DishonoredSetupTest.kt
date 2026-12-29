@@ -8,6 +8,13 @@ class DishonoredSetupTest {
     private val recipe = RecipeRepository.parse(File("src/main/assets/recipes.json").readText())
         .single { it.id == DishonoredSetup.ID }
 
+    @Test fun driverOnlyForAdreno740() {
+        assertTrue(DishonoredSetup.usesTurnip("Adreno (TM) 740"))
+        assertTrue(DishonoredSetup.usesTurnip("Qualcomm Adreno 740"))
+        for (other in listOf(null, "Mali-G740", "Adreno 7400", "Adreno (TM) 650"))
+            assertFalse(DishonoredSetup.usesTurnip(other))
+    }
+
     @Test fun isolatedLazyRuntime() {
         assertTrue(recipe.automatic && recipe.experimental && !recipe.verified)
         assertEquals("dev.porthub.dishonored", recipe.apk.packageName)

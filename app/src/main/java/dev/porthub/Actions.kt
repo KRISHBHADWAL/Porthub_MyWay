@@ -1912,7 +1912,8 @@ class Actions(private val ctx: Context) {
                         }
                     } else requireNotNull(plan).totalBytes to ""
                     downloadBaseApk(recipe, key)
-                    return DishonoredSetup.build(ctx, recipe, plan, input, root, archive?.uri, s.embedBuilder, progress)
+                    return DishonoredSetup.build(ctx, recipe, plan, input, root, archive?.uri,
+                        s.device.profile.value.gpu, s.installer, s.embedBuilder, progress)
                 }
                 checkedBuild(game, recipe, key)
                 val plan = s.placer.plan(s.files.dir(game), recipe.data)

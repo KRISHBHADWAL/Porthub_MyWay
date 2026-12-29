@@ -52,9 +52,10 @@ public final class ImportActivity extends Activity {
                 String folder = prepare(grant);
                 runOnUiThread(() -> {
                     if (stopped || isFinishing()) return;
+                    boolean turnip = new File(getApplicationInfo().nativeLibraryDir, "libvulkan_turnip.so").isFile();
                     startActivity(new Intent(this, PlayActivity.class)
                             // v0.1.13's single-core fallback for a rendering thread crash on Thor.
-                            .putExtra("env", "TM_PARALLEL_JIT=0")
+                            .putExtra("env", "TM_PARALLEL_JIT=0" + (turnip ? ";AC_VK_DRIVER=turnip" : ""))
                             .putExtra("game_dir", folder).putExtra("autostart", true));
                     finish();
                 });
