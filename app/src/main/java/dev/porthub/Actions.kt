@@ -1295,8 +1295,13 @@ class Actions(private val ctx: Context) {
             val state = listOfNotNull(
                 status?.let { "Open: ${it.running ?: "not known"}, storage access: ${it.storage ?: "not known"}, has run: ${it.ran ?: "not known"}" },
                 status?.takeIf { it.drivers }?.let { st ->
-                    "Graphics driver: " + (st.driver?.let { id -> s.drivers.find(id)?.let { "${it.name} (${it.version})" } ?: id.take(12) } ?: "Android's own") +
-                        (st.driverUsed?.let { ", last start used $it" } ?: "") + if (st.driverFailed) ", crashed while starting" else ""
+                    val selected = st.driver?.let { id -> s.drivers.find(id)?.let { "${it.name} (${it.version})" } ?: id.take(12) }
+                    listOfNotNull(
+                        "Graphics driver setting: ${selected ?: "Android's own"}",
+                        st.driverError?.let { "Fell back to Android's driver: $it" },
+                        "Driver disabled after a failed start".takeIf { st.driverFailed },
+                        st.driverUsed?.takeIf { selected != null && st.driverError == null }?.let { "GPU reported by the driver: $it" },
+                    ).joinToString("\n")
                 },
                 s.gameSettings.values(recipe).takeIf { it.isNotEmpty() }?.let { v -> "Settings: " + v.entries.joinToString { "${it.key}=${it.value}" } },
                 (s.jobs.state.value[setupKey(recipe)]?.takeIf { it.running })?.let { "Now: " + (setupPart(game, recipe, s.jobs.state.value)?.message?.ifBlank { null } ?: it.message) },
@@ -1313,7 +1318,7 @@ class Actions(private val ctx: Context) {
             ), facts = facts(recipe.id, playRelease(recipe) ?: "not installed").let { f ->
                 val failed = record?.takeIf { it.error != null && it.status != dev.porthub.setup.SetupStatus.DONE }
                 f.copy(
-                    driver = driverName(status), engine = dev.porthub.device.RuntimeResolver.engine(recipe), step = failed?.step?.name, setup = failed?.error, crash = runs?.trouble(),
+                    driver = if ((runs?.crashed ?: 0) > 0) null else driverName(status), engine = dev.porthub.device.RuntimeResolver.engine(recipe), step = failed?.step?.name, setup = failed?.error, crash = runs?.trouble(),
                     abi = if (pkg != null && s.installer.runsAs(pkg) == "32-bit") android.os.Build.SUPPORTED_32_BIT_ABIS.firstOrNull() ?: f.abi else f.abi,
                 )
             })
@@ -1321,8 +1326,15 @@ class Actions(private val ctx: Context) {
         }
     }
 
-    private fun driverName(status: dev.porthub.ports.PortStatus?) =
-        status?.takeIf { it.drivers }?.let { st -> st.driver?.let { s.drivers.find(it)?.name ?: "Another driver" } ?: "Android's own" }
+    // A choice can be pending, skipped in safe mode or disabled after a crash.
+    // Only attribute a run to an imported driver when the game confirmed it.
+    private fun driverName(status: PortStatus?): String? {
+        if (status == null || !status.drivers) return null
+        val id = status.driver ?: return "Android's own"
+        if (status.driverError != null) return "Android's own (fallback)"
+        if (status.driverUsed == null) return null
+        return s.drivers.find(id)?.name ?: "Another driver"
+    }
 
     /** The version of [recipe]'s port that's installed. A game PortHub built goes by PortHub's own. Null: not installed. */
     fun playRelease(recipe: Recipe): String? {
