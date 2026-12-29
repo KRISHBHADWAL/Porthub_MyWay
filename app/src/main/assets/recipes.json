@@ -1622,6 +1622,52 @@
       ]
     },
     {
+      "id": "dishonored-karasuchan",
+      "name": "Dishonored (Android Compatibility Port)",
+      "game": "Dishonored",
+      "steamAppIds": [
+        205100
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ],
+        "osArch": null
+      },
+      "apk": {
+        "repo": "karasuchan89/dishonored-android",
+        "tag": "latest",
+        "assetPattern": "^Dishonored-Android-.*-lazy\\.apk$",
+        "packageName": "ch.plum.dishonoredrecomp"
+      },
+      "data": {
+        "mode": "stage",
+        "target": "PortHub/Dishonored",
+        "include": [
+          "DishonoredGame/**",
+          "Engine/**",
+          "Binaries/Win32/Dishonored.exe",
+          "Binaries/Win32/binkw32.dll",
+          "Binaries/Win32/PhysXLoader.dll",
+          "Binaries/Win32/PhysXCooking.dll",
+          "Binaries/Win32/PhysXCore.dll",
+          "Binaries/Win32/NxCharacter.dll",
+          "Binaries/Win32/steam_appid.txt"
+        ],
+        "requiredFiles": [
+          "Binaries/Win32/Dishonored.exe",
+          "DishonoredGame/CookedPCConsole",
+          "Engine/Config"
+        ],
+        "besideDownload": true
+      },
+      "notes": "Early Android 10+ ARM64 port using on-device lazy translation and DXVK. Needs the PC DX9 build and Vulkan. Allow room for the staged data and any imported copy; first launch compiles the cache. Saves are kept by the port; PortHub does not configure cloud sync.",
+      "experimental": true,
+      "verified": false,
+      "unavailable": "Dishonored (Android Compatibility Port) still requires a separate folder selection. Automatic setup is pending."
+    },
+    {
       "id": "openxray-stalker",
       "name": "S.T.A.L.K.E.R. (OpenXRay Android)",
       "game": "S.T.A.L.K.E.R.: Shadow of Chernobyl",
