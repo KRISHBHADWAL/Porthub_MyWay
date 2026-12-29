@@ -283,6 +283,7 @@ from a console release only; their page points to the Consoles tab.
 | --- | --- |
 | `apk.repo`, `apk.tag`, `apk.assetPattern`, `apk.packageName` | The release asset to install. `tag`: `latest`, `newest` (pre-releases too) or a fixed tag. `apk.directUrl` for non-GitHub APKs, `apk.extraAssets` for files needed next to the game (e.g. a patch). |
 | `apk.touchSignerSha256` | For a standalone port with the shared touch provider. Pin the signing certificate to enable layout sync with this package. |
+| `godot.gamepad` | Enable the [shared controller in a Godot game](tools/godot-runner/README.md) that supports gamepads. Leave it out for pointer-only games. |
 | `steam.os`, `steam.osArch`, `steam.branches`, `steam.depots` | Which depots to download (first existing branch wins); `depots` names exact depot ids. |
 | `data.mode` | `shared` (copy to `Internal storage/<target>`, which the port searches), `stage` (copy there, pick it in the port), `saf` (you pick the port's folder), `source` (console dump used in place), `unity` (Unity runner), `none` (the launcher downloads the game itself). |
 | `launch` | `activity`, `gamePath`, `touch`: start a runner with the game's path in the `porthub_game_path` extra, and on-screen buttons in `porthub_touch`. |
