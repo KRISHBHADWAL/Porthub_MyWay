@@ -1131,3 +1131,10 @@ Compared with the code, not yet started. The order of the plan (port checks, the
 - Goes out for Noita from Steam, on our build of noitadroid, with the save sync fix that keeps two runs from mixing (`saves.whole`).
 - With HoloCure and OTXO, the first games on the Windows runner, and the fix that keeps PortHub open during Build again.
 - The setup fixes in PepePondo/PortHub#35 are not in it.
+
+### PortHub 0.6.0 (prepared 2026-12-30)
+
+- Everything on `main` since 0.5.3: the UX bundle (PepePondo/PortHub#121 and PepePondo/PortHub#126), santigt11's downloads, touch layout, Hades and driver work, driver recovery for the Windows and macOS runners, ES-DE export, and the setup fixes from PepePondo/PortHub#35.
+- Added as unverified: The Forest, Resident Evil 2 and Resident Evil 7. Nobody here has set them up yet.
+- Still without a full Set up of our own: System Shock and Singularity (GOG), Prison Architect (Steam).
+- Solar 2 stays out until launcher build 21 is published.
