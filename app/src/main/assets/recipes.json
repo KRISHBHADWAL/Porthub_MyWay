@@ -84,6 +84,47 @@
       "primary": true
     },
     {
+      "id": "furi-mak340",
+      "name": "Furi (Furi Port)",
+      "game": "Furi",
+      "steamAppIds": [
+        423230
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ]
+      },
+      "apk": {
+        "repo": "MAK340/furi-port",
+        "tag": "newest",
+        "assetPattern": "^furi-port-[0-9.]+\\.apk$",
+        "packageName": "io.github.mak340.furiboot"
+      },
+      "data": {
+        "mode": "shared",
+        "target": "PortHub/Furi",
+        "include": [
+          "**"
+        ],
+        "requiredFiles": [
+          "Furi_Data/Managed/Assembly-CSharp.dll",
+          "Furi_Data/globalgamemanagers",
+          "Furi_Data/StreamingAssets/Audio/GeneratedSoundBanks/Windows/Init.bnk",
+          "Furi_Data/StreamingAssets/aa/StandaloneWindows64"
+        ],
+        "besideDownload": true
+      },
+      "notes": "Steam 1.7.224s only. Furi scans internal storage and microSD for the game. Conversion needs about 1.5 GB extra. Requires ARM64, OpenGL ES 3 and ASTC. Devices with 16 KB pages and the Onnamusha DLC are unsupported.",
+      "portSteps": [
+        "Allow Furi to look for the game on internal storage or your SD card.",
+        "Use Convert and play for the first launch."
+      ],
+      "experimental": true,
+      "verified": false
+    },
+    {
       "id": "shovel-knight-pc",
       "name": "Shovel Knight (ShovelKnight-PC)",
       "game": "Shovel Knight: Treasure Trove",
