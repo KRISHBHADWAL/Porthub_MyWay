@@ -148,7 +148,7 @@ data class Recipe(
 
     /** A standalone app can share layouts without becoming a runner with access to saves or other settings. */
     val touchPackage: String? get() = when {
-        desktop != null || hadesAudio != null || unity != null && !ownTouch -> bridgePackage
+        desktop != null || hadesAudio != null || godot?.gamepad == true || unity != null && !ownTouch -> bridgePackage
         bridgePackage == null && apk.touchSignerSha256 != null -> apk.packageName
         else -> null
     }
@@ -789,6 +789,8 @@ data class GodotSpec(
     val pack: String,
     /** The game's user:// folder (its saves and settings), relative to shared storage. */
     val saves: String,
+    /** Offer the shared virtual controller only when the game reads a gamepad. Direct taps still work. */
+    val gamepad: Boolean = false,
     /** The game closes unless Steam is running. PortHub asks Steam whether the player has it before each start ([PortBridge.steam]). */
     val needsSteam: Boolean = false,
     /**
