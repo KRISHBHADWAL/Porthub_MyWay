@@ -157,7 +157,6 @@ class MainActivity : ComponentActivity() {
                 if (pendingCrash == null) dev.porthub.ui.WhatsNewDialog()
                 dev.porthub.ui.FileBrowser()
                 val state by services.steam.state.collectAsStateWithLifecycle()
-                val anySignedIn by services.anySignedIn.collectAsStateWithLifecycle()
                 // Of StartScreen, or "login:STEAM|GOG|EPIC" | "game:<store>:<id>". The last one shows.
                 var pages by rememberSaveable {
                     val hasAccount = services.steam.hasSavedLogin || services.gog.signedIn.value || services.epic.signedIn.value ||
@@ -292,7 +291,7 @@ class MainActivity : ComponentActivity() {
                     screen.startsWith("login:") -> {
                         val store = Store.valueOf(screen.removePrefix("login:"))
                         BackHandler { back() }
-                        StoreLoginScreen(store, onDone = { if (anySignedIn) home() else back() })
+                        StoreLoginScreen(store, onBack = { back() }, onDone = { home() })
                     }
                     screen == StartScreen.ACCOUNTS -> {
                         BackHandler { back() }
@@ -317,9 +316,13 @@ class MainActivity : ComponentActivity() {
                         fun leave() { back(); services.imports.clear() }
                         BackHandler { leave() }
                         dev.porthub.ui.FileCheckScreen(
-                            ::leave, list = { go(StartScreen.ADD_LIST) }, storage = { services.imports.clear(); hub(dev.porthub.ui.HubGo.To.STORAGE) },
+                            ::leave, list = { go(StartScreen.ADD_LIST) }, storage = { go(StartScreen.ADD_STORAGE) },
                             done = { pages = StartScreen.imported(it); services.imports.clear() },
                         )
+                    }
+                    screen == StartScreen.ADD_STORAGE -> {
+                        BackHandler { back() }
+                        dev.porthub.ui.ImportStorageScreen({ back() }) { go("game:$it") }
                     }
                     screen == StartScreen.ADD_CONSOLE -> {
                         BackHandler { back() }
