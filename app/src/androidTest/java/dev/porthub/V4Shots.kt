@@ -65,7 +65,7 @@ internal fun V4Shot(name: String) {
         "setup" -> Page(darkwood, null, unity) { SetupStageContent(view, onChecklist = {}, onPause = {}, onMobile = null) {} }
         "checklist" -> Column(Modifier.fillMaxSize().padding(20.dp)) { SetupChecklist(view, "Darkwood") }
         "manage" -> PanelBody { ManageGame(true, "Add to home screen", "Removes the app", "Not ready yet. Set up again, in Port details, gets the newest files.", null, onFavourite = {}, onHome = {}, onReport = {}, onTell = null, onUninstall = {}, onClose = {}) }
-        "activity" -> ActivityScreen(tasks, false, {}, {}) {}
+        "activity" -> Framed("Activity") { ActivityScreen(tasks, it, {}, {}) {} }
         "settings" -> dev.porthub.ui.SettingsScreen(false, {}, {}, {}, add = {})
         "setdevice" -> dev.porthub.ui.SettingsScreen(false, {}, {}, {}, add = {}, start = dev.porthub.ui.SettingsPage.DEVICE)
         "setlibrary" -> dev.porthub.ui.SettingsScreen(false, {}, {}, {}, add = {}, start = dev.porthub.ui.SettingsPage.LIBRARY)
@@ -83,18 +83,18 @@ internal fun V4Shot(name: String) {
             dev.porthub.ui.HubLayout(rail, false, if (here) "Home" else "Discover", 0, androidx.compose.ui.focus.FocusRequester(), {}, {}, {}) {
                 if (!here) dev.porthub.ui.DiscoverScreen(games, rail, menu = {}, open = {}, add = {}, connect = {})
                 else Column(Modifier.padding(horizontal = 24.dp)) {
-                    dev.porthub.ui.HeroContent(darkwood, now - 90_000_000, dev.porthub.ui.HeroAction.CONTINUE, rail, Modifier, {}) {}
+                    dev.porthub.ui.HeroContent(darkwood, now - 90_000_000, dev.porthub.ui.HeroAction.CONTINUE, rail, Modifier, {}, { dev.porthub.ui.FeaturedPager(0, 5) {}; if (rail) dev.porthub.ui.AddGamesButton {} }) {}
                     Text("Installed games", Modifier.padding(vertical = 8.dp))
                     androidx.compose.foundation.layout.Row { games.drop(1).take(4).forEach { dev.porthub.ui.ShelfCover(it.game, dev.porthub.ui.coverWidth(rail), false, Modifier) {} } }
                 }
             }
         }
-        "home" -> Box(Modifier.fillMaxSize()) {
+        "home" -> Framed("Home") { rail ->
             val now = System.currentTimeMillis()
             fun row(g: LibraryGame, played: Long) = Shown(LibRow(g, 1, 1, installable = listOf(unity)), true, played, 0)
             HomeScreen(
                 listOf(row(darkwood, now), row(game(1145350, "Hades II"), 5), row(game(553420, "TUNIC"), 4), row(game(311690, "Enter the Gungeon"), 3)),
-                false, true, {}, tasks, {}, {}, {}, {}, {}, add = {}, discover = {},
+                false, rail, {}, tasks, {}, {}, {}, {}, {}, add = {}, discover = {},
             )
         }
         "hub" -> dev.porthub.ui.HubLayout(true, false, "Home", 3, androidx.compose.ui.focus.FocusRequester(), {}, {}, {}) {
@@ -122,6 +122,14 @@ internal fun V4Shot(name: String) {
         }
         else -> Text("No such screen: $name")
     } }
+}
+
+/** Beside the menu when held sideways, as in the app. */
+@Composable
+private fun Framed(name: String, content: @Composable (Boolean) -> Unit) {
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val rail = config.screenWidthDp > config.screenHeightDp
+    dev.porthub.ui.HubLayout(rail, false, name, 0, androidx.compose.ui.focus.FocusRequester(), {}, {}, {}) { content(rail) }
 }
 
 /** The first screen as GameScreen puts it together. */

@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -93,7 +94,7 @@ internal fun HubLayout(
     Surface(color = MaterialTheme.colorScheme.background) {
         Row(Modifier.fillMaxSize().safeDrawingPadding().onPreviewKeyEvent(::handleButton).focusRequester(entry).focusable()) {
             if (rail) {
-                Navigation(active, busy, focus, navigate, Modifier.width(178.dp).fillMaxHeight())
+                Navigation(active, busy, focus, navigate, Modifier.width(if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) 204.dp else 178.dp).fillMaxHeight())
                 VerticalDivider(color = line)
             }
             Box(Modifier.weight(1f)) { state.SaveableStateProvider("page") { content() } }
@@ -234,7 +235,7 @@ internal fun HomeScreen(
                     if (!rail) PreviewMark()
                     Spacer(Modifier.height(12.dp))
                     Text(if (rail) "PC and console ports on Android" else "PC and console ports\non Android", style = MaterialTheme.typography.bodyMedium)
-                    Text(if (rail) "Play games from your stores, or from PC and console files you already have." else "Use games from your stores, or\nfiles you already have.", style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle)
+                    Text(if (rail) "Play games from your stores, or from PC and console files you already have." else "Use games from your stores, or\nfiles you already have.", if (rail) Modifier.fillMaxWidth(0.5f) else Modifier, style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle)
                 }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
@@ -251,27 +252,9 @@ internal fun HomeScreen(
                     else -> false
                 }
             }) {
-                Hero(hero, rail, Modifier.focusRequester(first), open, add)
-                if (featured.size > 1) Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = (48 * (featured.size + 2)).dp).fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
-                    IconButton(onClick = { move(-1) }, modifier = Modifier.focusRing()) {
-                        Icon(Icons.Outlined.ChevronLeft, "Previous game, L1")
-                    }
-                    featured.forEachIndexed { index, item ->
-                        val active = index == position
-                        val color = MaterialTheme.colorScheme
-                        Box(Modifier.weight(1f).height(48.dp).focusRing(tile).clip(tile)
-                            .clickable { chosen = item.game.key }
-                            .semantics {
-                                selected = active
-                                contentDescription = "${item.game.name}, ${index + 1} of ${featured.size}"
-                            }, contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(if (active) 20.dp else 8.dp, 8.dp)
-                                .background(if (active) color.primary else color.outline, tile))
-                        }
-                    }
-                    IconButton(onClick = { move(1) }, modifier = Modifier.focusRing()) {
-                        Icon(Icons.Outlined.ChevronRight, "Next game, R1")
-                    }
+                Hero(hero, rail, Modifier.focusRequester(first), open) {
+                    if (featured.size > 1) FeaturedPager(position, featured.size, ::move)
+                    if (rail) AddGamesButton(onClick = add)
                 }
             }
             val task = tasks.attention.firstOrNull() ?: tasks.active.firstOrNull()
@@ -348,7 +331,7 @@ private fun Modifier.panel(click: () -> Unit) = focusRing(tile).padding(3.dp).cl
 
 /** The game played last, ready to go again (V4 design, page 12). */
 @Composable
-private fun Hero(r: Shown, rail: Boolean, modifier: Modifier, open: (String) -> Unit, add: () -> Unit) {
+private fun Hero(r: Shown, rail: Boolean, modifier: Modifier, open: (String) -> Unit, corner: @Composable () -> Unit) {
     val s = PortHubApp.services
     val jobs by s.jobs.state.collectAsStateWithLifecycle()
     val recipe = remember(r) {
@@ -357,20 +340,32 @@ private fun Hero(r: Shown, rail: Boolean, modifier: Modifier, open: (String) -> 
     } ?: return
     val records by s.journal.records.collectAsStateWithLifecycle()
     fun busy(all: Map<String, dev.porthub.JobState>) =
-        all[s.actions.setupKey(recipe)]?.running == true || all[s.actions.cloudKey(r.game)]?.running == true ||
-            all[s.actions.deleteKey(r.game)]?.running == true
+        s.actions.launchBusy(r.game, listOf(recipe), all)
     val working = busy(jobs)
     var resumed by remember { mutableIntStateOf(0) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { resumed++; onPauseOrDispose {} }
     val action = remember(r, recipe, working, records[recipe.id], resumed) {
         if (working) HeroAction.PROGRESS else heroAction(s.actions.readiness(r.game, recipe), r.played)
     }
-    HeroContent(r.game, r.played, action, rail, modifier, { open(r.game.key) }, if (rail) { { AddGamesButton(onClick = add) } } else null) {
+    HeroContent(r.game, r.played, action, rail, modifier, { open(r.game.key) }, corner) {
         // The package or a job may have changed since the button was drawn.
         if (action.launch && !busy(s.jobs.state.value) && heroAction(s.actions.readiness(r.game, recipe), r.played).launch) {
             s.actions.launchPort(recipe, r.game)
         } else open(r.game.key)
     }
+}
+
+/** Turns the featured games, on the heading's own line so the games below keep their room. L1 and R1 do the same. */
+@Composable
+internal fun FeaturedPager(position: Int, count: Int, move: (Int) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    IconButton(onClick = { move(-1) }, modifier = Modifier.focusRing()) { Icon(Icons.Outlined.ChevronLeft, "Previous game, L1") }
+    Row(Modifier.clearAndSetSemantics { contentDescription = "Game ${position + 1} of $count" }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        repeat(count) {
+            val color = MaterialTheme.colorScheme
+            Box(Modifier.size(if (it == position) 16.dp else 6.dp, 6.dp).background(if (it == position) color.primary else color.outline, tile))
+        }
+    }
+    IconButton(onClick = { move(1) }, modifier = Modifier.focusRing()) { Icon(Icons.Outlined.ChevronRight, "Next game, R1") }
 }
 
 @Composable
@@ -382,12 +377,12 @@ internal fun HeroContent(game: dev.porthub.store.LibraryGame, played: Long, acti
             corner?.invoke()
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val height = if (rail) minOf(maxWidth / 3.1f, high * 0.45f).coerceIn(144.dp, 240.dp)
-                else (maxWidth / 1.55f).coerceIn(196.dp, 272.dp)
-            Box(Modifier.fillMaxWidth().heightIn(min = height).focusRing(tile).clip(tile)
+            val size = if (rail) Modifier.heightIn(min = minOf(maxWidth / 3.1f, high * 0.45f).coerceAtLeast(144.dp)) else Modifier.aspectRatio(616f / 353f)
+            Box(Modifier.fillMaxWidth().then(size).focusRing(tile).clip(tile)
                 .background(Color(0xFF17171D)).clickable(onClickLabel = "View game details", onClick = open)) {
                 if (rail) WideCover(game, Modifier.matchParentSize()) else StoreArt(game, Modifier.matchParentSize())
-                Row(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                // Upright, the art has the game's logo on it and there's room for the name below.
+                if (rail) Row(Modifier.align(Alignment.BottomStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.84f), Color.Black.copy(alpha = 0.94f))))
                     .padding(start = 16.dp, end = 12.dp, top = 44.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -399,9 +394,13 @@ internal fun HeroContent(game: dev.porthub.store.LibraryGame, played: Long, acti
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (!rail) Column(Modifier.padding(horizontal = 4.dp)) {
+            Text(game.name, color = Color.White, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
+            if (played > 0) Text(playedAgo(played).replaceFirst("Played", "Last played"), color = PanelColors.subtle, style = MaterialTheme.typography.bodyMedium)
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton(action.label, modifier.weight(1f), icon = if (action.launch) Icons.Outlined.PlayCircle else null, onClick = act)
-            OutlinedButton(onClick = open, modifier = Modifier.focusRing(tile).padding(4.dp).heightIn(min = 48.dp), shape = tile) {
+            OutlinedButton(onClick = open, modifier = Modifier.fillMaxHeight().focusRing(tile).padding(4.dp).heightIn(min = 48.dp), shape = tile) {
                 Text("Details")
             }
         }
