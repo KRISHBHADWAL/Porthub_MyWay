@@ -529,12 +529,12 @@ data class UnitySpec(
     val bootConfigRemove: List<String> = emptyList(),
     /** Unity command-line options for the player, e.g. "-force-gles30". */
     val unityArgs: String = "",
-    /** Gamepads for desktop builds of the Input System package (PortHub.AndroidInput, tools/unity-runner/androidinput). */
-    val androidInput: Boolean = false,
     /** Add SQLite for Mono.Data.Sqlite games with local databases. */
     val sqlite: Boolean = false,
     /** Feed Android controllers and the shared touch pad to XInputDotNetPure. */
     val xinput: Boolean = false,
+    /** Gamepads for desktop builds of the Input System package (PortHub.AndroidInput, tools/unity-runner/androidinput). */
+    val androidInput: Boolean = false,
     /** PortHub's own assemblies (app assets unity/<name>) that replace the game's of the same name (patcher PATCH_REPLACE). */
     val replace: List<String> = emptyList(),
     /**
