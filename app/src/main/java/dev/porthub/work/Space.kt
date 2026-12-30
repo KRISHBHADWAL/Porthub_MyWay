@@ -56,6 +56,12 @@ class Space(
         /** Android gets slow and closes apps when its storage is nearly full. */
         const val MARGIN = 256L shl 20
 
+        /**
+         * What an app PortHub builds from [bytes] of game files takes until it's installed: Android copies the app, and
+         * refuses to when little is left. Big games keep most files outside the app, so the copy counts up to 512 MB.
+         */
+        fun toInstall(bytes: Long): Long = if (bytes <= 0) 0 else bytes + minOf(bytes, 512L shl 20) + (256L shl 20)
+
         fun size(bytes: Long): String = bytes.coerceAtLeast(0).let {
             if (it >= 1L shl 30) "%.1f GB".format(java.util.Locale.US, it / (1L shl 30).toDouble()) else "${it shr 20} MB"
         }
