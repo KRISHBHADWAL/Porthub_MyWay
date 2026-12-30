@@ -90,6 +90,9 @@ static partial class Gles3
     {
         Directory.CreateDirectory(work);
         var list = files.ToList();
+        var globals = Environment.GetEnvironmentVariable("PATCH_ANDROID_VIDEO");
+        if (globals != null && list.Count(f => Path.GetFileName(f) == "unity_builtin_extra") != 1)
+            throw new InvalidDataException("Expected one Unity built-in shader file.");
         for (int fi = 0; fi < list.Count; fi++)
         {
             var path = list[fi];
@@ -98,11 +101,32 @@ static partial class Gles3
             else
             {
                 var uf = UnityFile.Load(path);
+                if (globals != null && Path.GetFileName(path) == "unity_builtin_extra") AddVideo(uf, globals);
                 var (changed, summary) = ConvertFile(exe, work, uf, $"f{fi}");
                 if (changed) File.WriteAllBytes(path, uf.Save());
                 Console.WriteLine($"{path} : {summary}");
             }
         }
+    }
+
+    static void AddVideo(UnityFile file, string globalsPath)
+    {
+        bool legacy = file.UnityVersion.StartsWith("2019.4.");
+        if (!legacy && !file.UnityVersion.StartsWith("2022.3.")) throw new InvalidDataException("Unsupported Unity video layout.");
+        var original = file.Objects.Single(o => o.ClassId == 48 && o.Data.AsSpan().IndexOf("Hidden/VideoDecode"u8) >= 0);
+        var layout = original.Layout ?? StrippedLayout(file, "Shader") ?? throw new InvalidDataException("Missing shader layout.");
+        var shader = TypeTree.Read(original.Data, layout);
+        var form = Dct(shader["m_ParsedForm"]);
+        if ((string)form["m_Name"]! != "Hidden/VideoDecode") throw new InvalidDataException("Unexpected Unity video shader.");
+        form["m_Name"] = "Hidden/VideoDecodeAndroid";
+        long id = checked(original.PathId + 1);
+        file.InsertAfter(original, id, TypeTree.Write(shader, layout));
+
+        var globals = UnityFile.Load(globalsPath);
+        var reference = MapVideo(globals.Objects.Single(o => o.ClassId == 94).Data, original.PathId);
+        var graphics = globals.Objects.Single(o => o.ClassId == 30);
+        graphics.Data = IncludeVideo(graphics.Data, reference, original.PathId, legacy);
+        File.WriteAllBytes(globalsPath, globals.Save());
     }
 
     static void RunBundle(string exe, string work, string path, int fi)
@@ -668,6 +692,8 @@ static partial class Gles3
             var pf = Dct(t["m_ParsedForm"]);
             var kwnames = Lst(pf["m_KeywordNames"]).Select(x => (string)x!).ToList();
             var name = (string)pf["m_Name"]!;
+            var video = name == "Hidden/VideoDecodeAndroid" && Environment.GetEnvironmentVariable("PATCH_ANDROID_VIDEO") != null;
+            var convertedVideo = new HashSet<string>();
             var entries = new List<byte[]>(); var paramIx = new Dictionary<string, int>();
             int failed = 0, made = 0;
             var subLayout = TypeTree.Element(TypeTree.Element(Find(layout, "m_PlayerSubPrograms")));
@@ -677,11 +703,13 @@ static partial class Gles3
             {
                 D pv = Dct(p["progVertex"]), pfr = Dct(p["progFragment"]);
                 var subs = new List<(D sub, int pix)>();
+                var external = video ? VideoPass((string)Dct(p["m_State"])["m_Name"]!) : null;
                 foreach (var c in combos)
                 {
                     var pre = pairs[c.Key];
                     if (!File.Exists(pre + ".glsl")) { failed++; continue; }
                     var glsl = File.ReadAllBytes(pre + ".glsl");
+                    if (external != null) glsl = ExternalVideo(glsl);
                     if (FlipY.IsMatch(name)) glsl = FlipYFix(glsl);
                     glsl = FixShadowCaster(glsl);
                     glsl = MatchInterpolation(glsl);
@@ -709,6 +737,11 @@ static partial class Gles3
                 foreach (var (sub, pix) in subs) { vSubs.Add(sub); vPbi.Add((uint)pix); }
                 if (subs.Count > 0)
                 {
+                    if (external != null)
+                    {
+                        Dct(p["m_State"])["m_Name"] = external;
+                        convertedVideo.Add(external);
+                    }
                     // The program's common parameters are merged into every subprogram, GLES3 ones included, and hold
                     // D3D11 constant buffers, which make the player reject the GLES3 parameters. Unity's own
                     // multi-platform shaders keep them empty. Clearing them leaves the D3D11 programs incomplete,
@@ -727,6 +760,7 @@ static partial class Gles3
                     }
                 }
             }
+            if (video && convertedVideo.Count != 2) throw new InvalidDataException("Missing Unity video passes.");
             if (made == 0) return (0, failed);
             var segs = PackEntries(entries);
             var blob = new MemoryStream(); blob.Write((byte[])t["compressedBlob"]!);

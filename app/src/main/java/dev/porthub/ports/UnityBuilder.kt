@@ -139,7 +139,8 @@ class UnityBuilder(
             if (spec.settings.isNotEmpty()) run("settings", File(assets, "bin/Data/globalgamemanagers").path, *spec.settings.toTypedArray())
             if (spec.gles3.isNotEmpty()) {
                 val data = File(assets, "bin/Data")
-                convertShaders(gles3Files(data, spec.gles3), File(work, "shaders"), "Converting the game's shaders", progress)
+                val video = if (spec.androidVideo) File(data, "globalgamemanagers") else null
+                convertShaders(gles3Files(data, spec.gles3), File(work, "shaders"), "Converting the game's shaders", progress, video)
             }
             val engine = spec.player.libs.associate { File(it).name to File(player, it) }.toMutableMap()
             if (spec.player.patchLibunity) {
@@ -311,7 +312,7 @@ class UnityBuilder(
      * so programs shared between files are translated once; its "file i of n" and "translated d of t" lines give the
      * progress.
      */
-    private suspend fun convertShaders(files: List<File>, work: File, label: String, progress: (Float?, String) -> Unit) {
+    private suspend fun convertShaders(files: List<File>, work: File, label: String, progress: (Float?, String) -> Unit, video: File? = null) {
         if (files.isEmpty()) return
         work.deleteRecursively()
         val fileLine = Regex("""^file (\d+) of (\d+)""")
@@ -319,7 +320,8 @@ class UnityBuilder(
         var index = 0
         var count = files.size
         progress(0f, label)
-        run("gles3", shaderTool.path, work.path, *files.map { it.path }.toTypedArray()) { line ->
+        val env = video?.let { mapOf("PATCH_ANDROID_VIDEO" to it.path) }.orEmpty()
+        run("gles3", shaderTool.path, work.path, *files.map { it.path }.toTypedArray(), env = env) { line ->
             fileLine.find(line)?.let { m ->
                 index = m.groupValues[1].toInt() - 1; count = m.groupValues[2].toInt()
                 progress(index.toFloat() / count, "$label (${index + 1} of $count)")
