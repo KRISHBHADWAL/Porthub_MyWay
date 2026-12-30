@@ -1161,3 +1161,13 @@ Mali-G68, Android 13, by touch. Boneraiser Minions, Gravity Circuit, Rakuen, Ove
 - **Fixed:** Mali has no BC textures, and Unity 2023's player shows them black (older players unpack them). Set up now turns Megabonk's 306 DXT1, DXT5 and BC7 textures into ETC2 when the driver doesn't read BC3 (`convertTextures`). Same size in memory, about 41 dB on average. Six crunched reflection or sky cubemaps stay as they are. A run in the Forest looks right, at 38 fps.
 - **Open, LÖVE player:** opening a game from its icon while it's in the background ends on the home screen.
 - **Open, GameMaker player:** landscape games are cut off when the phone is upright.
+
+- Solar 2 is back in, for launcher build 21.
+
+### Mali and Exynos, steps 3 and 4 (2026-12-30)
+
+- **Mali's own driver now runs Hades, HoloCure and OTXO** (Mali-G68 MC4, Redmi 22101316UG): PC textures are converted and missing features stood in for. See "Drivers that lack what a PC has" in `tools/windows-runner/README.md`.
+- **Hades II** does without push descriptors and extended dynamic state. Checked on the Retroid with both imitated as missing (60 fps, same picture), not yet on a Mali device.
+- **Retroid Pocket 5:** all four games look the same and run at 60 fps with the new runners, normally and with everything imitated as missing.
+- **Slow:** Hades plays a run at about 15 fps on the Mali-G68 at 1080p and 720p, 18 at 540p. Its threads wait for the graphics chip, and the cost hardly follows the resolution. Not solved.
+- **Exynos:** PortHub points players with an Xclipse chip to JimVulkan's RADV for Xclipse (MIT, AdrenoTools package) when they add a driver. Not tried: nobody here has such a phone.
