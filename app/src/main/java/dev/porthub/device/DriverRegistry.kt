@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.security.MessageDigest
 
 /**
@@ -82,14 +83,17 @@ class DriverRegistry(private val context: Context, private val device: DevicePro
     // ------------------------------------------------------------------ library
 
     /** Adds the package at [uri], or says in an exception why not. */
-    suspend fun add(uri: Uri): InstalledDriver = lock.withLock {
+    suspend fun add(uri: Uri): InstalledDriver = add { context.contentResolver.openInputStream(uri) }
+    suspend fun add(file: File): InstalledDriver = add { file.inputStream() }
+
+    private suspend fun add(open: () -> InputStream?): InstalledDriver = lock.withLock {
         withContext(Dispatchers.IO) {
             check(supported()) { "Other graphics drivers only work on 64-bit ARM devices with Android 9 or newer." }
             val zip = File(context.cacheDir, "driver.zip")
             val part = File(root, PART).apply { deleteRecursively(); mkdirs() }
             try {
                 val sha = MessageDigest.getInstance("SHA-256")
-                (context.contentResolver.openInputStream(uri) ?: throw IOException("That file can't be opened.")).use { input ->
+                (open() ?: throw IOException("That file can't be opened.")).use { input ->
                     zip.outputStream().use { out ->
                         val buf = ByteArray(1 shl 16)
                         var total = 0L

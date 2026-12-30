@@ -1180,3 +1180,12 @@ Mali-G68, Android 13, by touch. Boneraiser Minions, Gravity Circuit, Rakuen, Ove
 - **GameMaker:** wide games start sideways on a device held upright. The fork's workflow merges the original project only when asked, so a release holds only what was tested.
 - **Added, unverified:** Dishonored, Furi, Kenshi and Rune Factory 3 Special. Their pages were opened on the Retroid; no full Set up was done, for lack of room there.
 - `tools/update_credits.py` lost the donation links of projects we forked. It now follows our forks to their originals.
+
+### A driver for Exynos phones with one button (2026-12-30, branch claude/xclipse-driver, not released)
+
+- **Get RADV for Xclipse**, in Graphics drivers on a device with an Xclipse chip and Android 14 or newer: PortHub finds the newest full release of [JimVulkan/radv-xclipse](https://github.com/JimVulkan/radv-xclipse), says what it is, from where and how big, and after a yes downloads it, compares it with GitHub's checksum, tests it on the device and adds it. PortHub hosts nothing.
+- A release has three packages; only the Android one is taken, not the ones for Wayland and desktop Linux. A file without a checksum isn't taken.
+- No game uses the driver until the player chooses it. With one installed, the button looks for a newer version, and the old one stays until it's removed.
+- A chip the project doesn't name gets a warning. So do the 950 and 960, where ray tracing can hang the device. Below Android 14 PortHub says what the driver needs.
+- A game's Graphics settings mention the driver while none from this project is installed.
+- **Checked on the Retroid** with a throwaway build that took its chip for an Xclipse and one of our own release files for the driver: lookup, download, checksum and refusing the file. The real package (v1.9.5) matches its checksum, PortHub's package reader takes it, and it needs only system libraries that Turnip needs too, which loads on the Retroid. **Not checked:** the driver running, which takes an Exynos phone.
