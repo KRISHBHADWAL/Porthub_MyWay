@@ -81,8 +81,9 @@ public final class PortLauncher extends FuriLauncher {
         } else {
             int left = files.size();
             for (Map.Entry<String,String> item : files.entrySet()) {
-                Uri uri = source.buildUpon().path("/game/" + item.getKey()).build();
-                try (InputStream input = open(uri)) {
+                Uri.Builder uri = source.buildUpon();
+                for (String part : item.getKey().split("/")) uri.appendPath(part);
+                try (InputStream input = open(uri.build())) {
                     copyOne(game, item.getKey(), item.getValue(), input, buffer, --left);
                 }
             }

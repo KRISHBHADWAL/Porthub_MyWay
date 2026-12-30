@@ -162,9 +162,9 @@ class OffersTest {
         for (r in all) {
             assertTrue("${r.id}: unknown data.mode ${r.data.mode}", r.data.mode in modes)
             if (r.data.mode == "private") {
-                assertEquals(FuriSetup.ID, r.id)
-                assertEquals(FuriSetup.PACKAGE, r.apk.packageName)
-                assertEquals(listOf(FuriSetup.APP), r.steamAppIds)
+                val app = requireNotNull(OwnApp.of(r)) { "${r.id}: private mode without an entry in OwnApp" }
+                assertEquals(app.packageName, r.apk.packageName)
+                assertEquals(listOf(app.steamApp), r.steamAppIds)
                 assertEquals("porthub", r.embed?.assetsDir)
             }
             if (r.data.mode == "unity") assertNotNull("${r.id}: unity mode without a unity block", r.unity)

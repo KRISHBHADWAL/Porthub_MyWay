@@ -31,6 +31,9 @@ project(":windows-template").projectDir = file("tools/windows-runner/template")
 include(":godot-template")
 project(":godot-template").projectDir = file("tools/godot-runner/template")
 
-include(":furi-template", ":furi-stubs")
-project(":furi-template").projectDir = file("tools/furi")
-project(":furi-stubs").projectDir = file("tools/furi/stubs")
+// Adapter APKs for ports that get an app of their own (see app's ports/OwnApp.kt).
+for (name in listOf("furi", "dishonored")) {
+    include(":$name-template", ":$name-stubs")
+    project(":$name-template").projectDir = file("tools/$name")
+    project(":$name-stubs").projectDir = file("tools/$name/stubs")
+}

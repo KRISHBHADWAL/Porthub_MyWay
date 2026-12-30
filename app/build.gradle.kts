@@ -123,10 +123,13 @@ val windowsTemplateAsset = tasks.register<TemplateAsset>("windowsTemplateAsset")
     apkDir.set(project(":windows-template").layout.buildDirectory.dir("outputs/apk/release"))
     assetPath.set("windows/windows-template.apk")
 }
-val furiTemplateAsset = tasks.register<TemplateAsset>("furiTemplateAsset") {
-    dependsOn(":furi-template:assembleRelease")
-    apkDir.set(project(":furi-template").layout.buildDirectory.dir("outputs/apk/release"))
-    assetPath.set("furi/template.apk")
+/** The adapters of ports that get their own app (ports/OwnApp.kt) as <name>/template.apk. */
+val ownAppAssets = listOf("furi", "dishonored").map { name ->
+    tasks.register<TemplateAsset>("${name}TemplateAsset") {
+        dependsOn(":$name-template:assembleRelease")
+        apkDir.set(project(":$name-template").layout.buildDirectory.dir("outputs/apk/release"))
+        assetPath.set("$name/template.apk")
+    }
 }
 /** The Godot runner's template (tools/godot-runner/template) as godot/godot-<version>.apk. */
 val godotTemplateAssets = listOf("4.1.1", "4.2.2", "4.4.1", "4.6.3").map { version ->
@@ -231,7 +234,7 @@ androidComponents {
     onVariants { it.instrumentation.transformClassesWith(NativeChunkAes::class.java, InstrumentationScope.ALL) {} }
     onVariants { it.instrumentation.transformClassesWith(PacedWrites::class.java, InstrumentationScope.ALL) {} }
     onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(furiTemplateAsset, TemplateAsset::outDir)
+        ownAppAssets.forEach { variant.sources.assets?.addGeneratedSourceDirectory(it, TemplateAsset::outDir) }
         godotTemplateAssets.forEach { variant.sources.assets?.addGeneratedSourceDirectory(it, TemplateAsset::outDir) }
         variant.sources.assets?.addGeneratedSourceDirectory(macosTemplateAsset, TemplateAsset::outDir)
         variant.sources.assets?.addGeneratedSourceDirectory(windowsTemplateAsset, TemplateAsset::outDir)

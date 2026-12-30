@@ -695,8 +695,6 @@ val PortJson = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputVal
 class RecipeRepository(val all: List<Recipe>) {
     constructor(context: Context) : this(buildList {
         addAll(context.assets.open("recipes.json").use { parse(it.readBytes().decodeToString()) })
-        val furi = indexOfFirst { it.id == FuriSetup.ID }
-        if (furi >= 0) FuriSetup.incompatibility()?.let { set(furi, get(furi).copy(unavailable = it)) }
         if (context.assets.list("hades")?.contains("runner.apk") == true) {
             val recipe = context.assets.open("hades/recipe.json").use { parse(it.readBytes().decodeToString()).single() }
             add(recipe)

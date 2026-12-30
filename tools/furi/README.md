@@ -27,7 +27,7 @@ The template contains PortHub's activity and resources. It contains no game file
 ## Retesting
 
 Use the regular PortHub build, or `./gradlew :app:assembleDebug -Pporthub.thorQa=true`
-for the isolated dev.porthub.thorqa app. Check a fresh local ZIP import and a
+for the separate dev.porthub.thorqa app. Check a fresh local ZIP import and a
 Steam download independently. Confirm first launch, rendering, controls, and
 cold save reload. Preserve saves before uninstalling.
 

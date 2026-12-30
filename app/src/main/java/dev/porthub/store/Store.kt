@@ -66,7 +66,6 @@ class GameFiles(private val context: Context) {
 
     /** Hades' own app reads its download through a provider that only covers internal storage. */
     private fun onCard(game: LibraryGame, internal: File) = game.steamAppId != 1145360 &&
-        game.steamAppId != dev.porthub.ports.FuriSetup.APP &&
         usesCard(prefs.getString("home_${game.key}", null), downloadsOnCard) { internal.exists() }
 
     /** PortHub's folder on the SD card; null when there's no card, or it isn't ready. */

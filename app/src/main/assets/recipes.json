@@ -84,6 +84,93 @@
       "primary": true
     },
     {
+      "id": "kenshidroid",
+      "name": "Kenshi (KenshiDroid)",
+      "game": "Kenshi",
+      "apk": {
+        "repo": "udarmolota/KenshiDroid",
+        "tag": "latest",
+        "assetPattern": "^kenshidroid-release-[0-9.]+v4\\.apk$",
+        "packageName": "com.kenshidroid"
+      },
+      "data": {
+        "mode": "stage",
+        "target": "PortHub/Kenshi",
+        "include": [
+          "**"
+        ],
+        "requiredFiles": [
+          "kenshi_x64.exe",
+          "data"
+        ],
+        "zipAs": "Kenshi.zip",
+        "exclude": [
+          "save/**",
+          "logs/**",
+          "_screens/**",
+          "mods/**"
+        ]
+      },
+      "notes": "Runs Kenshi on MeitouClient, a new engine for the game. Needs Android 11, Vulkan 1.3, 6 GB of memory and about 35 GB free while setting up: the download, the ZIP and the copy KenshiDroid makes. PortHub leaves your PC saves and mods out.",
+      "experimental": true,
+      "verified": false,
+      "steamAppIds": [
+        233860
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ]
+      },
+      "portSteps": [
+        "Open KenshiDroid with Launch below. You do not need to sign in to Steam or GOG there.",
+        "Tap + and import the ZIP Internal storage/PortHub/Kenshi/Kenshi.zip.",
+        "When it has finished, start the new Kenshi entry. You can then delete PortHub's ZIP to free its space."
+      ]
+    },
+    {
+      "id": "rune-factory-3-special-aziib",
+      "name": "Rune Factory 3 Special (aziib)",
+      "game": "Rune Factory 3 Special",
+      "steamAppIds": [
+        2243710
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ]
+      },
+      "apk": {
+        "repo": "aziib/runefactory3special-androidport",
+        "tag": "latest",
+        "assetPattern": "^rf3s-port-.*\\.apk$",
+        "packageName": "com.rama.rf3s"
+      },
+      "data": {
+        "mode": "stage",
+        "target": "PortHub/Rune Factory 3 Special",
+        "include": [
+          "**"
+        ],
+        "requiredFiles": [
+          "Rune Factory 3 Special.exe",
+          "GameAssembly.dll",
+          "UnityPlayer.dll"
+        ],
+        "besideDownload": true
+      },
+      "notes": "Runs the game's own PC code, translated on your device. Needs the Steam version 1.0.4, Android 10 and OpenGL ES 3.2. Some Mali phones show a black screen. Export your saves in the port before you uninstall it.",
+      "experimental": true,
+      "verified": false,
+      "portSteps": [
+        "Open the port with Launch below and tap Choose the PC game folder. Allow file access when it asks.",
+        "Pick Internal storage/PortHub/Rune Factory 3 Special and tap Use this folder.",
+        "Tap Start game. The first start takes longer."
+      ]
+    },
+    {
       "id": "furi-mak340",
       "name": "Furi (Furi Port)",
       "game": "Furi",
@@ -117,7 +204,7 @@
           "Furi_Data/StreamingAssets/aa/StandaloneWindows64"
         ]
       },
-      "notes": "Windows Steam build 8943087 (1.7.224s). First launch verifies and converts the base game automatically. Requires ARM64, Android 10+, 4 KB pages, GLES 3 and ASTC. Allow about 1.5 GB extra for conversion. Onnamusha DLC is unsupported.",
+      "notes": "PortHub builds an app that copies your game on its first start and converts it there. Needs the unchanged Windows version 1.7.224s from Steam (build 8943087), Android 10 and about 4 GB besides the download. The Onnamusha DLC does not work. Saves stay in the game's app.",
       "experimental": true,
       "verified": false,
       "embed": {
@@ -1701,6 +1788,58 @@
         "Allow All files access when asked.",
         "Tap Start in openOMSI's launcher."
       ]
+    },
+    {
+      "id": "dishonored-karasuchan",
+      "name": "Dishonored (Android Compatibility Port)",
+      "game": "Dishonored",
+      "steamAppIds": [
+        205100
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ],
+        "osArch": null
+      },
+      "apk": {
+        "repo": "karasuchan89/dishonored-android",
+        "tag": "v0.1.13",
+        "assetPattern": "^Dishonored-Android-0\\.1\\.13-lazy\\.apk$",
+        "packageName": "dev.porthub.dishonored",
+        "directUrl": "https://github.com/karasuchan89/dishonored-android/releases/download/v0.1.13/Dishonored-Android-0.1.13-lazy.apk"
+      },
+      "data": {
+        "mode": "private",
+        "include": [
+          "DishonoredGame/**",
+          "Engine/**",
+          "Binaries/Win32/Dishonored.exe",
+          "Binaries/Win32/binkw32.dll",
+          "Binaries/Win32/PhysXLoader.dll",
+          "Binaries/Win32/PhysXCooking.dll",
+          "Binaries/Win32/PhysXCore.dll",
+          "Binaries/Win32/NxCharacter.dll",
+          "Binaries/Win32/steam_appid.txt"
+        ],
+        "requiredFiles": [
+          "Binaries/Win32/Dishonored.exe",
+          "DishonoredGame/CookedPCConsole",
+          "Engine/Config",
+          "Binaries/Win32/binkw32.dll",
+          "Binaries/Win32/PhysXLoader.dll",
+          "Binaries/Win32/PhysXCooking.dll",
+          "Binaries/Win32/PhysXCore.dll",
+          "Binaries/Win32/NxCharacter.dll"
+        ]
+      },
+      "notes": "PortHub builds an app that copies your game on its first start; it then prepares the game's code while you play, so the first hour stutters. Needs Android 10 and as much free space again as the game takes. Saves stay in the game's app: uninstalling it deletes them.",
+      "experimental": true,
+      "verified": false,
+      "embed": {
+        "assetsDir": "porthub"
+      }
     },
     {
       "id": "openxray-stalker",

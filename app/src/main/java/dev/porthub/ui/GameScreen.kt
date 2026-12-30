@@ -1130,11 +1130,11 @@ private fun RecipeCard(
                 altButton = if (onOwnFiles != null && !busy) "Use my own files" else null,
                 onAlt = { onOwnFiles?.invoke() },
             )
-            val privateEmbed = recipe.id == dev.porthub.ports.FuriSetup.ID && recipe.embed != null
+            val privateEmbed = recipe.data.mode == "private" && recipe.embed != null
             if (privateEmbed) Step(
                 done = installed,
                 title = "2. Build and install the game",
-                detail = "The game checks and imports your files automatically on first launch.",
+                detail = "The game copies your files into its own storage the first time it opens",
                 job = apkJob,
                 button = "Set up",
                 enabled = setUpEnabled && s.installer.canInstall(),
