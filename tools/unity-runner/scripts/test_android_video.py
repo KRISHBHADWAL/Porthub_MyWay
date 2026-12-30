@@ -25,18 +25,23 @@ using System.Text;
 using System.Buffers.Binary;
 static partial class Gles3
 {
-    // A format 22 file with a single shader type and space between two object IDs.
-    static void CheckInsertion()
+    // One shader type and space between two object IDs, with 32- or 64-bit offsets.
+    static void CheckInsertion(bool legacy)
     {
         var bytes = new byte[208];
-        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(8), 22);
-        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20), 136);
-        BinaryPrimitives.WriteInt64BigEndian(bytes.AsSpan(24), bytes.Length);
-        BinaryPrimitives.WriteInt64BigEndian(bytes.AsSpan(32), 192);
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(8), legacy ? 21 : 22);
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(legacy ? 0 : 20), legacy ? 128 : 136);
+        if (legacy) {
+            BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(4), bytes.Length);
+            BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(12), 192);
+        } else {
+            BinaryPrimitives.WriteInt64BigEndian(bytes.AsSpan(24), bytes.Length);
+            BinaryPrimitives.WriteInt64BigEndian(bytes.AsSpan(32), 192);
+        }
         using var stream = new MemoryStream(bytes);
         using var writer = new BinaryWriter(stream);
-        stream.Position = 48;
-        writer.Write(Encoding.ASCII.GetBytes("2022.3.0f1\0"));
+        stream.Position = legacy ? 20 : 48;
+        writer.Write(Encoding.ASCII.GetBytes(legacy ? "2019.4.4f1\0" : "2022.3.0f1\0"));
         writer.Write(19);
         writer.Write(false);
         writer.Write(1);
@@ -47,7 +52,8 @@ static partial class Gles3
         {
             stream.Position = (stream.Position + 3) & ~3L;
             writer.Write(42L + 2 * i);
-            writer.Write(8L * i);
+            if (legacy) writer.Write(8 * i);
+            else writer.Write(8L * i);
             writer.Write(1);
             writer.Write(0);
             bytes[192 + 8 * i] = (byte)(42 + 2 * i);
@@ -80,7 +86,8 @@ static partial class Gles3
 
     static int Main()
     {
-        CheckInsertion();
+        CheckInsertion(false);
+        CheckInsertion(true);
         var map = Mapping(0);
         var reference = MapVideo(map, 42);
         if (!map.SequenceEqual(Mapping(43))) return 6;
@@ -89,9 +96,14 @@ static partial class Gles3
         BitConverter.GetBytes(2).CopyTo(settings, 120);
         BitConverter.GetBytes(42L).CopyTo(settings, 124);
         settings[132] = 7;
-        try { IncludeVideo(settings, reference, 44); return 9; }
+        var legacy = new byte[148];
+        settings.CopyTo(legacy, 12);
+        var updated = IncludeVideo(legacy, reference, 42, true);
+        if (updated.Length != 160 || updated[128] != 2 || updated[156] != 7 ||
+            !updated.AsSpan(144, 12).SequenceEqual(reference)) return 11;
+        try { IncludeVideo(settings, reference, 44, false); return 9; }
         catch (InvalidDataException) { }
-        var changedSettings = IncludeVideo(settings, reference, 42);
+        var changedSettings = IncludeVideo(settings, reference, 42, false);
         if (changedSettings.Length != 148 || changedSettings[116] != 2 || changedSettings[144] != 7 ||
             !changedSettings.AsSpan(132, 12).SequenceEqual(reference)) return 10;
         foreach (var (source, dest) in new[] { (41, 0), (42, 84) })
