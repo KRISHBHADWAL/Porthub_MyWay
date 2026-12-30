@@ -71,7 +71,8 @@ class UnityBuilder(
     fun savesDir(folder: String) = File(placer.sharedRoot(), "PortHub/$folder/Saves")
 
     /** What's kept between builds of [spec]'s game, and can be downloaded again: Unity's player and class libraries. */
-    fun kept(spec: UnitySpec): List<File> = listOfNotNull(playerFiles.dir(spec.player), spec.classLibs?.let { classLibs.dir(it) })
+    fun kept(spec: UnitySpec): List<File> = playerFiles.kept(spec.player) +
+        spec.classLibs?.let { classLibs.dir(it) }?.let { listOf(it, unityPartial(it)) }.orEmpty()
 
     /** Where [UnitySpec.dataZips] games keep their data: Internal storage/PortHub/<folder>/Data/data<n>.zip. */
     fun dataDir(folder: String) = File(placer.sharedRoot(), "PortHub/$folder/Data")
