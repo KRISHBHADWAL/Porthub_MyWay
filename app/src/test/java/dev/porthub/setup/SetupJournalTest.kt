@@ -43,6 +43,18 @@ class SetupJournalTest {
         assertEquals(false, r.copy(status = SetupStatus.DONE).nothingWithoutDownload)
     }
 
+    @Test fun onlyAStoppedBuildWithoutAWaitingInstallerCanBeDiscardedWithItsDownload() {
+        val r = SetupRecord("r", "g", "Game", step = SetupStep.BUILD, status = SetupStatus.STOPPED)
+        assertTrue(r.stoppedDuringBuild)
+        assertTrue(r.copy(status = SetupStatus.PAUSED).stoppedDuringBuild)
+        assertTrue(r.copy(status = SetupStatus.INTERRUPTED).stoppedDuringBuild)
+        assertEquals(false, r.copy(status = SetupStatus.RUNNING).stoppedDuringBuild)
+        assertEquals(false, r.copy(status = SetupStatus.QUEUED).stoppedDuringBuild)
+        assertEquals(false, r.copy(status = SetupStatus.DONE).stoppedDuringBuild)
+        assertEquals(false, r.copy(step = SetupStep.INSTALL).stoppedDuringBuild)
+        assertEquals(false, r.copy(built = app).stoppedDuringBuild)
+    }
+
     @Test fun aStoppedSetupIsForgottenOnceAnotherInstallerOfTheGameTakesOver() {
         val old = SetupRecord("plain", "STEAM:1", "Game", status = SetupStatus.INTERRUPTED, updatedAt = 5)
         val other = SetupRecord("modded", "STEAM:1", "Game", updatedAt = 9)
