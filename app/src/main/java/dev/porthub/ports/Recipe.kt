@@ -535,6 +535,10 @@ data class UnitySpec(
     val bootConfigRemove: List<String> = emptyList(),
     /** Unity command-line options for the player, e.g. "-force-gles30". */
     val unityArgs: String = "",
+    /** Add SQLite for Mono.Data.Sqlite games with local databases. */
+    val sqlite: Boolean = false,
+    /** Feed Android controllers and the shared touch pad to XInputDotNetPure. */
+    val xinput: Boolean = false,
     /** Gamepads for desktop builds of the Input System package (PortHub.AndroidInput, tools/unity-runner/androidinput). */
     val androidInput: Boolean = false,
     /** Adapt the built-in desktop video decoder to Android external textures when converting GLES3 shaders. */

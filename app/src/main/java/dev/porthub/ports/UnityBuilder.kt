@@ -143,6 +143,8 @@ class UnityBuilder(
                 convertShaders(gles3Files(data, spec.gles3), File(work, "shaders"), "Converting the game's shaders", progress, video)
             }
             val engine = spec.player.libs.associate { File(it).name to File(player, it) }.toMutableMap()
+            if (spec.sqlite) engine["libsqlite3.so"] = assetFile("plugins/${spec.player.abi}/libsqlite3.so")
+            if (spec.xinput) engine["libXInputInterface.so"] = assetFile("plugins/${spec.player.abi}/libXInputInterface.so")
             if (spec.player.patchLibunity) {
                 val libunity = File(work, "libunity.so")
                 run("libunity", engine.getValue("libunity.so").path, libunity.path)
@@ -175,7 +177,11 @@ class UnityBuilder(
             progress(null, "Building the game's app")
             val unsigned = File(work, "unsigned.apk")
             val data = if (zips.isEmpty()) "" else "data=" + zips.joinToString("|") { it.path } + "\n"
-            val pad = if (spec.noPadFallbackKeys) "padFallback=off\n" else ""
+            val pad = when {
+                spec.xinput -> "xinput=on\npadFallback=off\n"
+                spec.noPadFallbackKeys -> "padFallback=off\n"
+                else -> ""
+            }
             val envLine = if (spec.env.isNotEmpty()) "env=${spec.env.joinToString(";")}\n" else ""
             val steam = steamProperty(recipe, fromSteam)
             assemble(unsigned, recipe, spec, assets, dex, icon, "saves=${saves.path}\nargs=${spec.unityArgs}\nsettings=${settings.joinToString(",")}\n$steam$data$pad$envLine${prefsLine(spec)}", engine)
