@@ -3,9 +3,23 @@ using System.Buffers.Binary;
 
 static partial class Gles3
 {
+    // Seven built-in shader settings and the video mode precede the list in Unity 2022.3.
+    static byte[] IncludeVideo(byte[] data, byte[] reference, long source)
+    {
+        const int start = 7 * 16 + 4;
+        int count = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(start));
+        int end = checked(start + 4 + count * 12);
+        bool found = false;
+        for (int i = start + 4; i < end; i += 12)
+            if (data.AsSpan(i, 4).SequenceEqual(reference.AsSpan(0, 4)) &&
+                BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(i + 4)) == source) found = true;
+        if (!found) throw new InvalidDataException("Missing included Unity decoder.");
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(start), count + 1);
+        return [..data.AsSpan(0, end), ..reference, ..data.AsSpan(end)];
+    }
+
     // Unity 2022 ScriptMapper starts with an array of (PPtr, aligned string).
-    // Only fill an empty Android slot, pointing at the existing decoder object.
-    static void MapVideo(byte[] data, long pathId)
+    static byte[] MapVideo(byte[] data, long pathId)
     {
         int count = BinaryPrimitives.ReadInt32LittleEndian(data);
         int at = 4, source = -1, target = -1;
@@ -21,7 +35,9 @@ static partial class Gles3
         }
         if (source < 0 || target < 0 || !data.AsSpan(target, 12).SequenceEqual(new byte[12]))
             throw new InvalidDataException("Unexpected Unity video shader mapping.");
-        data.AsSpan(source, 12).CopyTo(data.AsSpan(target, 12));
+        data.AsSpan(source, 4).CopyTo(data.AsSpan(target, 4));
+        BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(target + 4), checked(pathId + 1));
+        return data.AsSpan(target, 12).ToArray();
     }
 
     // Reuse the player's translated flip and split-alpha programs. Android's

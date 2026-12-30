@@ -42,8 +42,18 @@ static partial class Gles3
     static int Main()
     {
         var map = Mapping(0);
-        MapVideo(map, 42);
-        if (!map.SequenceEqual(Mapping(42))) return 6;
+        var reference = MapVideo(map, 42);
+        if (!map.SequenceEqual(Mapping(43))) return 6;
+        var settings = new byte[136];
+        BitConverter.GetBytes(1).CopyTo(settings, 116);
+        BitConverter.GetBytes(2).CopyTo(settings, 120);
+        BitConverter.GetBytes(42L).CopyTo(settings, 124);
+        settings[132] = 7;
+        try { IncludeVideo(settings, reference, 44); return 9; }
+        catch (InvalidDataException) { }
+        var changedSettings = IncludeVideo(settings, reference, 42);
+        if (changedSettings.Length != 148 || changedSettings[116] != 2 || changedSettings[144] != 7 ||
+            !changedSettings.AsSpan(132, 12).SequenceEqual(reference)) return 10;
         foreach (var (source, dest) in new[] { (41, 0), (42, 84) })
         {
             var invalidMap = Mapping(dest);

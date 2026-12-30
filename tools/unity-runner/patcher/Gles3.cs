@@ -90,6 +90,9 @@ static partial class Gles3
     {
         Directory.CreateDirectory(work);
         var list = files.ToList();
+        var globals = Environment.GetEnvironmentVariable("PATCH_ANDROID_VIDEO");
+        if (globals != null && list.Count(f => Path.GetFileName(f) == "unity_builtin_extra") != 1)
+            throw new InvalidDataException("Expected one Unity built-in shader file.");
         for (int fi = 0; fi < list.Count; fi++)
         {
             var path = list[fi];
@@ -98,11 +101,31 @@ static partial class Gles3
             else
             {
                 var uf = UnityFile.Load(path);
+                if (globals != null && Path.GetFileName(path) == "unity_builtin_extra") AddVideo(uf, globals);
                 var (changed, summary) = ConvertFile(exe, work, uf, $"f{fi}");
                 if (changed) File.WriteAllBytes(path, uf.Save());
                 Console.WriteLine($"{path} : {summary}");
             }
         }
+    }
+
+    static void AddVideo(UnityFile file, string globalsPath)
+    {
+        if (!file.UnityVersion.StartsWith("2022.3")) throw new InvalidDataException("Unsupported Unity video layout.");
+        var original = file.Objects.Single(o => o.ClassId == 48 && o.Data.AsSpan().IndexOf("Hidden/VideoDecode"u8) >= 0);
+        var layout = original.Layout ?? StrippedLayout(file, "Shader") ?? throw new InvalidDataException("Missing shader layout.");
+        var shader = TypeTree.Read(original.Data, layout);
+        var form = Dct(shader["m_ParsedForm"]);
+        if ((string)form["m_Name"]! != "Hidden/VideoDecode") throw new InvalidDataException("Unexpected Unity video shader.");
+        form["m_Name"] = "Hidden/VideoDecodeAndroid";
+        long id = checked(original.PathId + 1);
+        file.InsertAfter(original, id, TypeTree.Write(shader, layout));
+
+        var globals = UnityFile.Load(globalsPath);
+        var reference = MapVideo(globals.Objects.Single(o => o.ClassId == 94).Data, original.PathId);
+        var graphics = globals.Objects.Single(o => o.ClassId == 30);
+        graphics.Data = IncludeVideo(graphics.Data, reference, original.PathId);
+        File.WriteAllBytes(globalsPath, globals.Save());
     }
 
     static void RunBundle(string exe, string work, string path, int fi)
@@ -642,30 +665,8 @@ static partial class Gles3
             var pf = Dct(t["m_ParsedForm"]);
             var kwnames = Lst(pf["m_KeywordNames"]).Select(x => (string)x!).ToList();
             var name = (string)pf["m_Name"]!;
-            var video = name == "Hidden/VideoDecode" ? Environment.GetEnvironmentVariable("PATCH_ANDROID_VIDEO") : null;
+            var video = name == "Hidden/VideoDecodeAndroid" && Environment.GetEnvironmentVariable("PATCH_ANDROID_VIDEO") != null;
             var convertedVideo = new HashSet<string>();
-            var extras = new Dictionary<D, string>();
-            if (video != null)
-            {
-                // Android still uses the desktop passes for software decoding. Keep
-                // those intact and append the two external-texture variants.
-                var passLayout = TypeTree.Element(Find(layout, "m_Passes"));
-                foreach (var ss in Lst(pf["m_SubShaders"]).Select(Dct))
-                {
-                    var list = Lst(ss["m_Passes"]);
-                    foreach (var original in list.Select(Dct).ToArray())
-                    {
-                        if (VideoPass((string)Dct(original["m_State"])["m_Name"]!) is not { } target) continue;
-                        var copy = TypeTree.Read(TypeTree.Write(original, passLayout), passLayout);
-                        foreach (var entry in passes.Where(x => x.pass == original).ToArray())
-                        {
-                            passes.Add((copy, entry.combos));
-                            list.Add(copy);
-                            extras.Add(copy, target);
-                        }
-                    }
-                }
-            }
             var entries = new List<byte[]>(); var paramIx = new Dictionary<string, int>();
             int failed = 0, made = 0;
             var subLayout = TypeTree.Element(TypeTree.Element(Find(layout, "m_PlayerSubPrograms")));
@@ -675,7 +676,7 @@ static partial class Gles3
             {
                 D pv = Dct(p["progVertex"]), pfr = Dct(p["progFragment"]);
                 var subs = new List<(D sub, int pix)>();
-                extras.TryGetValue(p, out var external);
+                var external = video ? VideoPass((string)Dct(p["m_State"])["m_Name"]!) : null;
                 foreach (var c in combos)
                 {
                     var pre = pairs[c.Key];
@@ -732,13 +733,7 @@ static partial class Gles3
                     }
                 }
             }
-            if (video != null)
-            {
-                if (convertedVideo.Count != 2) throw new InvalidDataException("The game is missing the expected Unity video passes.");
-                var globals = UnityFile.Load(video);
-                MapVideo(globals.Objects.Single(o => o.ClassId == 94).Data, obj.PathId);
-                File.WriteAllBytes(video, globals.Save());
-            }
+            if (video && convertedVideo.Count != 2) throw new InvalidDataException("Missing Unity video passes.");
             if (made == 0) return (0, failed);
             var segs = PackEntries(entries);
             var blob = new MemoryStream(); blob.Write((byte[])t["compressedBlob"]!);
