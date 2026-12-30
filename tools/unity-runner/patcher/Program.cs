@@ -69,6 +69,8 @@ if (mode == "survey")
 if (mode == "patch")
 {
     var dst = args[2];
+    var relativeSaves = Environment.GetEnvironmentVariable("PATCH_RELATIVE_SAVES");
+    int relativeMethods = 0;
     var libs = new HashSet<string>(args[3].Split(','), StringComparer.OrdinalIgnoreCase);
     // What the game sees as its command line: the desktop executable's name (EtG.x86_64, Stacklands.exe...).
     var gameDir = Path.GetDirectoryName(Path.GetFullPath(src).TrimEnd('/', Path.DirectorySeparatorChar))!;
@@ -158,6 +160,11 @@ if (mode == "patch")
                 }
                 if (!m.HasBody) continue;
                 var il = m.Body.GetILProcessor();
+                if (relativeSaves != null && RedirectRelativeSaves(m, relativeSaves))
+                {
+                    relativeMethods++;
+                    cmdFixed++;
+                }
                 foreach (var i in m.Body.Instructions.ToList())
                 {
                     // Asset bundles must be on normal storage: async texture uploads can't read them from inside the APK.
@@ -653,6 +660,27 @@ if (mode == "patch")
         if (akRouted + akStubbed > 0) { Console.WriteLine($"  sound: {akRouted} calls go to PortHub's player, {akStubbed} stubbed"); akRouted = akStubbed = 0; }
         if (missingWwise.Count > 0) { Console.WriteLine($"  Wwise entry points missing from the Android library ({missingWwise.Count}):"); foreach (var e in missingWwise) Console.WriteLine("    " + e); missingWwise.Clear(); }
     }
+    if (relativeSaves != null && relativeMethods == 0)
+        throw new InvalidOperationException("This game version doesn't use the expected Saves folder. Check for a PortHub update.");
+}
+
+// Android starts in read-only /. Some games concatenate filenames onto "Saves/"
+// and check "Saves" separately. Require both literals and local file I/O.
+static bool RedirectRelativeSaves(MethodDefinition method, string folder)
+{
+    var code = method.Body.Instructions;
+    if (!code.Any(i => i.OpCode == OpCodes.Ldstr && i.Operand is "Saves/") ||
+        !code.Any(i => i.OpCode == OpCodes.Ldstr && i.Operand is "Saves") ||
+        !code.Any(i => i.Operand is MethodReference r && r.DeclaringType.FullName == "System.IO.Directory" && r.Name == "Exists") ||
+        !code.Any(i => i.Operand is MethodReference r && r.DeclaringType.FullName == "System.IO.File"))
+        return false;
+    foreach (var i in code)
+    {
+        if (i.OpCode != OpCodes.Ldstr) continue;
+        if (i.Operand is "Saves") i.Operand = folder;
+        else if (i.Operand is "Saves/") i.Operand = folder + "/";
+    }
+    return true;
 }
 
 // Debug aid: logs "TRACE Type::Method #n" on the 1st, 2nd, 4th, 8th... call of Awake/Start/OnEnable/Update and coroutine steps.
