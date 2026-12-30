@@ -111,7 +111,8 @@ static partial class Gles3
 
     static void AddVideo(UnityFile file, string globalsPath)
     {
-        if (!file.UnityVersion.StartsWith("2022.3")) throw new InvalidDataException("Unsupported Unity video layout.");
+        bool legacy = file.UnityVersion.StartsWith("2019.4.");
+        if (!legacy && !file.UnityVersion.StartsWith("2022.3.")) throw new InvalidDataException("Unsupported Unity video layout.");
         var original = file.Objects.Single(o => o.ClassId == 48 && o.Data.AsSpan().IndexOf("Hidden/VideoDecode"u8) >= 0);
         var layout = original.Layout ?? StrippedLayout(file, "Shader") ?? throw new InvalidDataException("Missing shader layout.");
         var shader = TypeTree.Read(original.Data, layout);
@@ -124,7 +125,7 @@ static partial class Gles3
         var globals = UnityFile.Load(globalsPath);
         var reference = MapVideo(globals.Objects.Single(o => o.ClassId == 94).Data, original.PathId);
         var graphics = globals.Objects.Single(o => o.ClassId == 30);
-        graphics.Data = IncludeVideo(graphics.Data, reference, original.PathId);
+        graphics.Data = IncludeVideo(graphics.Data, reference, original.PathId, legacy);
         File.WriteAllBytes(globalsPath, globals.Save());
     }
 

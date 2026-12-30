@@ -156,6 +156,8 @@ static partial class Gles3
         {
             var pf = Dct(t["m_ParsedForm"]);
             var name = (string)pf["m_Name"]!;
+            var video = name == "Hidden/VideoDecodeAndroid" && Environment.GetEnvironmentVariable("PATCH_ANDROID_VIDEO") != null;
+            var convertedVideo = new HashSet<string>();
             var entries = new List<byte[]>();
             int failed = 0, made = 0;
             var hashNode = ShaderJobFind(layout, "m_EditorDataHash");
@@ -174,11 +176,13 @@ static partial class Gles3
                 var subs = new List<D>();
                 bool pairStages = !p.ContainsKey("m_Platforms");   // 2019.4
                 var fSubs = Lst(pfr["m_SubPrograms"]);
+                var external = video ? VideoPass((string)Dct(p["m_State"])["m_Name"]!) : null;
                 foreach (var c in combos)
                 {
                     var pre = pairs[c.Key];
                     if (!File.Exists(pre + ".glsl")) { failed++; continue; }
                     var glsl = File.ReadAllBytes(pre + ".glsl");
+                    if (external != null) glsl = ExternalVideo(glsl);
                     if (FlipY.IsMatch(name)) glsl = FlipYFix(glsl);
                     glsl = FixShadowCaster(glsl);
                     glsl = MatchInterpolation(glsl);
@@ -205,6 +209,11 @@ static partial class Gles3
                     fSubs.Add(frag);
                 }
                 if (subs.Count == 0) continue;
+                if (external != null)
+                {
+                    Dct(p["m_State"])["m_Name"] = external;
+                    convertedVideo.Add(external);
+                }
                 var vSubs = Lst(pv["m_SubPrograms"]);
                 foreach (var s in subs) vSubs.Add(s);
                 // see the 2021/2022 path: common parameters hold D3D11 constant buffers the GLES3 programs can't take
@@ -218,6 +227,7 @@ static partial class Gles3
                     Lst(p["m_EditorDataHash"]).Add(TypeTree.Default(TypeTree.Element(hashNode)));
                 }
             }
+            if (video && convertedVideo.Count != 2) throw new InvalidDataException("Missing Unity video passes.");
             if (made == 0) return (0, failed);
             // GLES3 blob indices count from 0 within the GLES3 platform's own entry list
             var segs = PackEntries(entries);

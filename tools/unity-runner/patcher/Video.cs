@@ -3,11 +3,13 @@ using System.Buffers.Binary;
 
 static partial class Gles3
 {
-    // Seven built-in shader settings and the video mode precede the list in Unity 2022.3.
-    static byte[] IncludeVideo(byte[] data, byte[] reference, long source)
+    // Eight built-in shaders precede the list in 2019.4. In 2022.3 there are seven and a video mode.
+    static byte[] IncludeVideo(byte[] data, byte[] reference, long source, bool legacy)
     {
-        const int start = 7 * 16 + 4;
+        int start = legacy ? 8 * 16 : 7 * 16 + 4;
         int count = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(start));
+        if (count < 1 || count > (data.Length - start - 4) / 12)
+            throw new InvalidDataException("Invalid Unity shader list.");
         int end = checked(start + 4 + count * 12);
         bool found = false;
         for (int i = start + 4; i < end; i += 12)

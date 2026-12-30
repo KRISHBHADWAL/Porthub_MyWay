@@ -98,10 +98,11 @@ sealed class UnityFile
     public void InsertAfter(Obj source, long id, byte[] bytes)
     {
         int index = Objects.IndexOf(source);
-        if (version != 22 || index < 0 || id <= source.PathId ||
+        if (version is not (21 or 22) || index < 0 || id <= source.PathId ||
             Objects.Skip(index + 1).Any(o => o.PathId <= id))
             throw new InvalidDataException("No free Unity object ID after the source.");
-        const int record = 24;
+        // Format 21 uses a 32-bit data offset in the header and in each object record.
+        int record = version == 21 ? 20 : 24;
         int pos = source.TableAt - 8 + record;
         var next = new byte[head.Length + 32];
         head.AsSpan(0, pos).CopyTo(next);
@@ -109,8 +110,10 @@ sealed class UnityFile
         head.AsSpan(pos).CopyTo(next.AsSpan(pos + record));
         BinaryPrimitives.WriteInt64LittleEndian(next.AsSpan(pos), id);
         BinaryPrimitives.WriteInt32LittleEndian(next.AsSpan(countAt), Objects.Count + 1);
-        BinaryPrimitives.WriteUInt32BigEndian(next.AsSpan(20), BinaryPrimitives.ReadUInt32BigEndian(head.AsSpan(20)) + record);
-        BinaryPrimitives.WriteInt64BigEndian(next.AsSpan(32), next.Length);
+        int sizeAt = version == 21 ? 0 : 20;
+        BinaryPrimitives.WriteUInt32BigEndian(next.AsSpan(sizeAt), checked(BinaryPrimitives.ReadUInt32BigEndian(head.AsSpan(sizeAt)) + (uint)record));
+        if (version == 21) BinaryPrimitives.WriteInt32BigEndian(next.AsSpan(12), next.Length);
+        else BinaryPrimitives.WriteInt64BigEndian(next.AsSpan(32), next.Length);
         head = next;
         foreach (var o in Objects.Skip(index + 1)) o.TableAt += record;
         Objects.Insert(index + 1, new Obj { PathId = id, Data = bytes, ClassId = source.ClassId,
