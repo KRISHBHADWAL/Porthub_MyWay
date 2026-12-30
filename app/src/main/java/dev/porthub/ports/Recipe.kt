@@ -525,6 +525,8 @@ data class UnitySpec(
      * instancing off, Android build target): for games whose shaders live in bundles (Bomb Rush Cyberfunk).
      */
     val gles3Bundles: Boolean = false,
+    /** Image mesh effects that need a plain Unity canvas image on GLES. Fully qualified component names. */
+    val plainImageEffects: List<String> = emptyList(),
     /** boot.config keys removed from the game's boot.config, e.g. "gfx-enable-gfx-jobs". */
     val bootConfigRemove: List<String> = emptyList(),
     /** Unity command-line options for the player, e.g. "-force-gles30". */
