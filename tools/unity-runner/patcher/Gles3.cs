@@ -642,8 +642,30 @@ static partial class Gles3
             var pf = Dct(t["m_ParsedForm"]);
             var kwnames = Lst(pf["m_KeywordNames"]).Select(x => (string)x!).ToList();
             var name = (string)pf["m_Name"]!;
-            var video = name == "Hidden/VideoDecode" && Environment.GetEnvironmentVariable("PATCH_ANDROID_VIDEO") == "1";
+            var video = name == "Hidden/VideoDecode" ? Environment.GetEnvironmentVariable("PATCH_ANDROID_VIDEO") : null;
             var convertedVideo = new HashSet<string>();
+            var extras = new Dictionary<D, string>();
+            if (video != null)
+            {
+                // Android still uses the desktop passes for software decoding. Keep
+                // those intact and append the two external-texture variants.
+                var passLayout = TypeTree.Element(Find(layout, "m_Passes"));
+                foreach (var ss in Lst(pf["m_SubShaders"]).Select(Dct))
+                {
+                    var list = Lst(ss["m_Passes"]);
+                    foreach (var original in list.Select(Dct).ToArray())
+                    {
+                        if (VideoPass((string)Dct(original["m_State"])["m_Name"]!) is not { } target) continue;
+                        var copy = TypeTree.Read(TypeTree.Write(original, passLayout), passLayout);
+                        foreach (var entry in passes.Where(x => x.pass == original).ToArray())
+                        {
+                            passes.Add((copy, entry.combos));
+                            list.Add(copy);
+                            extras.Add(copy, target);
+                        }
+                    }
+                }
+            }
             var entries = new List<byte[]>(); var paramIx = new Dictionary<string, int>();
             int failed = 0, made = 0;
             var subLayout = TypeTree.Element(TypeTree.Element(Find(layout, "m_PlayerSubPrograms")));
@@ -653,7 +675,7 @@ static partial class Gles3
             {
                 D pv = Dct(p["progVertex"]), pfr = Dct(p["progFragment"]);
                 var subs = new List<(D sub, int pix)>();
-                var external = video ? VideoPass((string)Dct(p["m_State"])["m_Name"]!) : null;
+                extras.TryGetValue(p, out var external);
                 foreach (var c in combos)
                 {
                     var pre = pairs[c.Key];
@@ -710,10 +732,12 @@ static partial class Gles3
                     }
                 }
             }
-            if (video)
+            if (video != null)
             {
                 if (convertedVideo.Count != 2) throw new InvalidDataException("The game is missing the expected Unity video passes.");
-                pf["m_Name"] = "Hidden/VideoDecodeAndroid";
+                var globals = UnityFile.Load(video);
+                MapVideo(globals.Objects.Single(o => o.ClassId == 94).Data, obj.PathId);
+                File.WriteAllBytes(video, globals.Save());
             }
             if (made == 0) return (0, failed);
             var segs = PackEntries(entries);
