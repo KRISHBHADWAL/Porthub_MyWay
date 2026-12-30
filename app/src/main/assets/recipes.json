@@ -5956,6 +5956,85 @@
       "notes": "Runs the Windows version on Unity's own Android player: the game's code (GameAssembly.dll) runs translated by PortHub's IL2CPP loader (Box64 inside), its Direct3D shaders are converted to OpenGL ES. PortHub builds the game's app on this device: the first time it downloads Unity's Android player (about 700 MB). Converting the shaders takes a few minutes. Allow storage access when the game asks. Steam is switched off: no achievements; saves go under your SteamID as on PC, and the cloud button copies your Steam Cloud save to the device (download only)."
     },
     {
+      "id": "card-survival-unity",
+      "experimental": true,
+      "name": "Card Survival: Tropical Island (PortHub Unity runner)",
+      "game": "Card Survival: Tropical Island",
+      "steamAppIds": [
+        1694420
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ]
+      },
+      "androidApp": "com.winterspringgames.survivaljourney",
+      "apk": {
+        "packageName": "dev.porthub.cardsurvival"
+      },
+      "data": {
+        "mode": "unity"
+      },
+      "saves": {
+        "cloud": "%WinAppDataLocalLow%WinterSpring Games/Card Survival - Tropical Island/",
+        "target": "PortHub/Card Survival Tropical Island/Saves"
+      },
+      "config": {
+        "files": [
+          "PortHub/Card Survival Tropical Island/Saves/Options.json"
+        ]
+      },
+      "unity": {
+        "player": {
+          "version": "2022.3.62f2",
+          "url": "https://download.unity3d.com/download_unity/7670c08855a9/MacEditorTargetInstaller/UnitySetup-Android-Support-for-Editor-2022.3.62f2.pkg",
+          "sha256": "f51e939720664aa13c7be50571babc4c3523cb4a13887e219be9c964e7f42bd0",
+          "size": 677451775,
+          "libs": [
+            "Variations/mono/Release/Libs/armeabi-v7a/libmain.so",
+            "Variations/mono/Release/Libs/armeabi-v7a/libunity.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libmonobdwgc-2.0.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libmono-native.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libMonoPosixHelper.so"
+          ],
+          "patchLibunity": false,
+          "alsoKeep": [
+            "Variations/il2cpp/Release/Libs/arm64-v8a/libmain.so",
+            "Variations/il2cpp/Release/Libs/arm64-v8a/libunity.so",
+            "Variations/il2cpp/Release/Classes/classes.jar"
+          ]
+        },
+        "dataDir": "Card Survival - Tropical Island_Data",
+        "frameRate": 60,
+        "packageName": "dev.porthub.cardsurvival",
+        "stubLibs": [
+          "steam_api64",
+          "sdkencryptedappticket64",
+          "user32"
+        ],
+        "settings": [
+          "BuildSettings.m_GraphicsAPIs=11",
+          "BuildSettings.enableDynamicBatching=false"
+        ],
+        "classLibs": {
+          "version": "2022.3.62f2",
+          "url": "https://download.unity3d.com/download_unity/7670c08855a9/LinuxEditorInstaller/Unity-2022.3.62f2.tar.xz",
+          "folder": "Editor/Data/MonoBleedingEdge/lib/mono/unityjit-linux/",
+          "digest": "468448e51a7a47e249fd14a9f0c4d30cef3fdbf8b0bc25487600395735a5e38b",
+          "download": 724238336
+        },
+        "gles3": [
+          "Resources/unity_builtin_extra",
+          "resources.assets",
+          "sharedassets*.assets"
+        ],
+        "unityArgs": "-force-gles30",
+        "androidInput": true
+      },
+      "notes": "Uses your Windows game files. The first setup downloads about 1.3 GB from Unity for the Android player and Mono libraries, then converts the graphics on your device. Steam achievements are unavailable. Cloud saves are download only."
+    },
+    {
       "id": "stacklands-unity",
       "verified": true,
       "name": "Stacklands (PortHub Unity runner)",
@@ -6063,6 +6142,97 @@
       },
       "experimental": true,
       "notes": "Runs the Windows version on Unity's own Android player, with its Direct3D shaders converted to OpenGL ES and PortHub's patches. PortHub builds the game's app on this device: the first time it downloads Unity's Android player (about 630 MB) and reads part of Unity's Linux Editor download for Mono's libraries (about 700 MB). Converting the shaders takes a few minutes. Allow storage access when the game asks. Steam is switched off: no achievements; the cloud button copies your Steam Cloud save to the device (download only). PortHub adds touch buttons under the time bar for the pause menu, pausing time and snapping cards to the grid (a mod in the game's Mods folder). The Spirits DLC isn't supported yet."
+    },
+    {
+      "id": "crow-country-unity",
+      "experimental": true,
+      "name": "Crow Country (PortHub Unity runner)",
+      "game": "Crow Country",
+      "steamAppIds": [
+        1996010
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ]
+      },
+      "apk": {
+        "packageName": "dev.porthub.crowcountry"
+      },
+      "data": {
+        "mode": "unity"
+      },
+      "saves": {
+        "cloud": "%GameInstall%Saves/",
+        "target": "PortHub/Crow Country/Saves"
+      },
+      "unity": {
+        "player": {
+          "version": "2022.3.49f1",
+          "url": "https://download.unity3d.com/download_unity/4dae1bb8668d/MacEditorTargetInstaller/UnitySetup-Android-Support-for-Editor-2022.3.49f1.pkg",
+          "sha256": "731ec029ad37a91d81c608c80f9181b8e78b9fdceb40ae8a392117df719444fc",
+          "size": 674396163,
+          "libs": [
+            "Variations/mono/Release/Libs/armeabi-v7a/libmain.so",
+            "Variations/mono/Release/Libs/armeabi-v7a/libunity.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libmonobdwgc-2.0.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libmono-native.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libMonoPosixHelper.so"
+          ],
+          "patchLibunity": false,
+          "alsoKeep": [
+            "Variations/il2cpp/Release/Libs/arm64-v8a/libmain.so",
+            "Variations/il2cpp/Release/Libs/arm64-v8a/libunity.so",
+            "Variations/il2cpp/Release/Classes/classes.jar"
+          ]
+        },
+        "dataDir": "Crow Country_Data",
+        "frameRate": 60,
+        "packageName": "dev.porthub.crowcountry",
+        "stubLibs": [
+          "steam_api64",
+          "steam_api",
+          "AVProMovieCapture",
+          "Rewired_DirectInput",
+          "user32",
+          "kernel32",
+          "bthprops.cpl",
+          "msvcrt",
+          "xinput9_1_0",
+          "xinput1_1",
+          "xinput1_2",
+          "xinput1_3",
+          "xinput1_4",
+          "setupapi",
+          "hid"
+        ],
+        "settings": [
+          "BuildSettings.m_GraphicsAPIs=11",
+          "BuildSettings.enableDynamicBatching=false"
+        ],
+        "classLibs": {
+          "version": "2022.3.49f1",
+          "url": "https://download.unity3d.com/download_unity/4dae1bb8668d/LinuxEditorInstaller/Unity-2022.3.49f1.tar.xz",
+          "folder": "Editor/Data/MonoBleedingEdge/lib/mono/unityjit-linux/",
+          "digest": "9238ccd69b1dfe1ed793340a091ee2c1146f4d74e3f2a206baadbc9ea544af13",
+          "download": 724828160
+        },
+        "gles3": [
+          "globalgamemanagers.assets",
+          "Resources/unity_builtin_extra",
+          "resources.assets",
+          "sharedassets*.assets"
+        ],
+        "unityArgs": "-force-gles30",
+        "gles3Bundles": true,
+        "plainImageEffects": [
+          "com.sfbgames.general.materials.UIPixelate"
+        ],
+        "androidVideo": true,
+        "relativeSaves": true
+      },
+      "notes": "Uses your Windows game files. The first setup downloads about 1.3 GB from Unity for the Android player and Mono libraries, then converts the graphics on your device. Steam achievements are unavailable. Cloud saves are download only."
     },
     {
       "id": "bomb-rush-cyberfunk-unity",
@@ -6680,6 +6850,103 @@
         "Open Marchwind64 with Launch below.",
         "When it asks for your ROM, pick the file in Internal storage/PortHub/Super Robot Wars 64."
       ]
+    },
+    {
+      "id": "monster-train-unity",
+      "androidApp": "com.ShinyShoe.MonsterTrain",
+      "experimental": true,
+      "name": "Monster Train (PortHub Unity runner)",
+      "game": "Monster Train",
+      "steamAppIds": [
+        1102190
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ]
+      },
+      "apk": {
+        "packageName": "dev.porthub.monstertrain"
+      },
+      "data": {
+        "mode": "unity"
+      },
+      "saves": {
+        "cloud": "%WinAppDataLocalLow%Shiny Shoe/MonsterTrain/",
+        "target": "PortHub/Monster Train/Saves",
+        "exclude": [
+          "production_save/",
+          "preferences-local.json",
+          "cache/",
+          "Player.log",
+          "Player-prev.log",
+          "logfile.log",
+          "steam_autocloud.vdf"
+        ],
+        "whole": [
+          "run-history/"
+        ]
+      },
+      "config": {
+        "files": [
+          "PortHub/Monster Train/Saves/preferences.json",
+          "PortHub/Monster Train/Saves/sync/preferences.json",
+          "PortHub/Monster Train/Saves/preferences-local.json",
+          "PortHub/Monster Train/Saves/production_save/preferences-local.json"
+        ]
+      },
+      "unity": {
+        "player": {
+          "version": "2019.4.4f1",
+          "url": "https://download.unity3d.com/download_unity/1f1dac67805b/MacEditorTargetInstaller/UnitySetup-Android-Support-for-Editor-2019.4.4f1.pkg",
+          "sha256": "7319da72677755b5f17c16f466393a5b2394d309cd8feceee858fae4d9689527",
+          "size": 328464411,
+          "libs": [
+            "Variations/mono/Release/Libs/armeabi-v7a/libmain.so",
+            "Variations/mono/Release/Libs/armeabi-v7a/libunity.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libmonobdwgc-2.0.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libMonoPosixHelper.so"
+          ],
+          "patchLibunity": false
+        },
+        "dataDir": "MonsterTrain_Data",
+        "androidVideo": true,
+        "packageName": "dev.porthub.monstertrain",
+        "needsSteam": true,
+        "sqlite": true,
+        "xinput": true,
+        "stubLibs": [
+          "steam_api64",
+          "sdkencryptedappticket64",
+          "discord-rpc",
+          "user32",
+          "kernel32",
+          "shell32",
+          "HadesNativeWindowsUtil",
+          "AVProVideo"
+        ],
+        "settings": [
+          "BuildSettings.m_GraphicsAPIs=11"
+        ],
+        "classLibs": {
+          "version": "2019.4.4f1",
+          "url": "https://download.unity3d.com/download_unity/1f1dac67805b/LinuxEditorInstaller/Unity-2019.4.4f1.tar.xz",
+          "folder": "Editor/Data/MonoBleedingEdge/lib/mono/unityjit/",
+          "digest": "fb8f50a3c664a619b3cf5b99032cb01a13ff979824fcbb725e20d4cfc50c5a55",
+          "download": 639819776
+        },
+        "gles3": [
+          "Resources/unity_builtin_extra",
+          "globalgamemanagers.assets",
+          "resources.assets",
+          "sharedassets*.assets"
+        ],
+        "gles3Bundles": true,
+        "unityArgs": "-force-gles30",
+        "frameRate": 60
+      },
+      "notes": "Runs your Windows copy on Unity’s Android player. Requires 32-bit ARM support and OpenGL ES 3. The first setup downloads about 328 MB for the player and reads about 640 MB of Unity’s Linux editor for Mono. Allow storage access for the game files and saves. Steam copies need ownership confirmation through PortHub. Cloud saves are download only. DLC, achievements, online play and Workshop mods are unsupported. The developer also sells a separate Android edition."
     },
     {
       "id": "slime-rancher-unity",

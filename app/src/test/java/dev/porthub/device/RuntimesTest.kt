@@ -33,11 +33,14 @@ class RuntimesTest {
     /** A change here breaks updates, saves or the build for people who already play. It needs a test on a handheld, not just a new value. */
     private val pinned = mapOf(
         "etg-unity" to Pinned("dev.porthub.unity.etg", "EtG_Data", "2017.4.27f1", "d3c26cf79414", null, "PortHub/Enter the Gungeon/Saves", 311690),
+        "card-survival-unity" to Pinned("dev.porthub.cardsurvival", "Card Survival - Tropical Island_Data", "2022.3.62f2", "f51e93972066", "468448e51a7a", "PortHub/Card Survival Tropical Island/Saves", 1694420),
         "stacklands-unity" to Pinned("dev.porthub.stacklands", "Stacklands_Data", "2022.3.4f1", "831a0d5ffc74", "2b568673601b", "PortHub/Stacklands/Saves", 1948280),
+        "crow-country-unity" to Pinned("dev.porthub.crowcountry", "Crow Country_Data", "2022.3.49f1", "731ec029ad37", "9238ccd69b1d", "PortHub/Crow Country/Saves", 1996010),
         "bomb-rush-cyberfunk-unity" to Pinned("dev.porthub.bombrush", "Bomb Rush Cyberfunk_Data", "2021.3.20f1", "94c3f265c8ce", "685d4b3a9748", "PortHub/Bomb Rush Cyberfunk/Saves/SaveData", 1353230),
         "darkwood-unity" to Pinned("dev.porthub.darkwood", "Darkwood_Data", "2021.3.30f1", "57fae6037195", null, "PortHub/Darkwood/Saves", 274520),
         "ori-de-unity" to Pinned("dev.porthub.ori", "oriDE_Data", "5.3.2f1", "fd0345dae257", null, "PortHub/Ori and the Blind Forest Definitive Edition/Saves/Ori and the Blind Forest DE", 387290),
         "slime-rancher-unity" to Pinned("dev.porthub.slimerancher", "SlimeRancher_Data", "2019.4.29f1", "0e6e3ca61244", "cedf475588b4", "PortHub/Slime Rancher/Saves", 433340),
+        "monster-train-unity" to Pinned("dev.porthub.monstertrain", "MonsterTrain_Data", "2019.4.4f1", "7319da726777", "fb8f50a3c664", "PortHub/Monster Train/Saves", 1102190),
         "risk-of-rain-2-unity" to Pinned("dev.porthub.ror2", "Risk of Rain 2_Data", "2021.3.45f2", "0e4476332c90", "1d286ba194ec", "PortHub/Risk of Rain 2", 632360),
     )
     private val games = pinned.keys.map { id -> recipes.single { it.id == id } }
