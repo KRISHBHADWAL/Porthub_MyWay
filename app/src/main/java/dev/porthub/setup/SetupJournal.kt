@@ -57,6 +57,10 @@ data class SetupRecord(
     /** It stopped before the files were put in place, and no built app waits to be installed. */
     val nothingWithoutDownload get() = status != SetupStatus.DONE && step <= SetupStep.ACQUIRE && built == null
 
+    /** A Unity build can stop before it has copied any game files or made an APK. */
+    val stoppedDuringBuild get() = step == SetupStep.BUILD && built == null &&
+        (status == SetupStatus.STOPPED || status == SetupStatus.INTERRUPTED || status == SetupStatus.PAUSED)
+
     /** Another installer of the same game is being set up now, or was finished after this one stopped: this one is no longer the player's concern. */
     fun overtakenBy(others: Collection<SetupRecord>, running: (String) -> Boolean): Boolean =
         others.any { it.recipe != recipe && it.game == game && (running(it.recipe) || it.status == SetupStatus.DONE && it.updatedAt > updatedAt) }
