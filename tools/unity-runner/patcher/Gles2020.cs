@@ -179,13 +179,13 @@ static partial class Gles3
                     var pre = pairs[c.Key];
                     if (!File.Exists(pre + ".glsl")) { failed++; continue; }
                     var glsl = File.ReadAllBytes(pre + ".glsl");
-                    if (name is "Shiny Shoe/Character Shader" or "Shiny Shoe/Character Spine Shader" &&
-                        (string)Dct(p["m_State"])["m_Name"]! == "FORWARD")
-                        glsl = MonsterTrain.CharacterColor(glsl);
                     if (FlipY.IsMatch(name)) glsl = FlipYFix(glsl);
                     glsl = FixShadowCaster(glsl);
                     glsl = MatchInterpolation(glsl);
                     if (name == COLLECTOR) glsl = FixShadowCollector(glsl);
+                    if (name is "Shiny Shoe/Character Shader" or "Shiny Shoe/Character Spine Shader" &&
+                        (string)Dct(p["m_State"])["m_Name"]! == "FORWARD")
+                        glsl = MonsterTrain.CharacterColor(glsl);
                     using var refl = JsonDocument.Parse(File.ReadAllBytes(pre + ".json"));
                     var prm = GlesParams(refl.RootElement, Encoding.UTF8.GetString(glsl))[4..];   // without the 2021 version word
                     var vp = ParseProg2020(e4[c.Key.Item1]);
