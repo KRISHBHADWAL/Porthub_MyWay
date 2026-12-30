@@ -525,14 +525,14 @@ data class UnitySpec(
      * instancing off, Android build target): for games whose shaders live in bundles (Bomb Rush Cyberfunk).
      */
     val gles3Bundles: Boolean = false,
-    /** Adapt the built-in desktop video decoder to Android external textures when converting GLES3 shaders. */
-    val androidVideo: Boolean = false,
     /** boot.config keys removed from the game's boot.config, e.g. "gfx-enable-gfx-jobs". */
     val bootConfigRemove: List<String> = emptyList(),
     /** Unity command-line options for the player, e.g. "-force-gles30". */
     val unityArgs: String = "",
     /** Gamepads for desktop builds of the Input System package (PortHub.AndroidInput, tools/unity-runner/androidinput). */
     val androidInput: Boolean = false,
+    /** Adapt the built-in desktop video decoder to Android external textures when converting GLES3 shaders. */
+    val androidVideo: Boolean = false,
     /** PortHub's own assemblies (app assets unity/<name>) that replace the game's of the same name (patcher PATCH_REPLACE). */
     val replace: List<String> = emptyList(),
     /**
