@@ -222,7 +222,7 @@ internal fun DriverSetting(recipe: Recipe, installed: Boolean, status: Result<Po
 
 @Composable
 internal fun DriverSettingContent(
-    choices: List<Pair<String, String?>>, own: String?, news: String?, failed: Boolean, hint: String? = null, onPick: (String?) -> Unit, onLibrary: () -> Unit, onRetry: () -> Unit,
+    choices: List<Pair<String, String?>>, own: String?, news: String?, failed: Boolean, hint: String?, onPick: (String?) -> Unit, onLibrary: () -> Unit, onRetry: () -> Unit,
 ) {
     val at = choices.indexOfFirst { it.second == own }.coerceAtLeast(0)
     FlatRows(listOf {

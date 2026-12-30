@@ -100,7 +100,7 @@ object PanelShots {
                 SettingsTab.SAVES -> SavesTab(dev.porthub.store.Store.STEAM, true, false, null, {}, {}, {})
                 SettingsTab.ADVANCED -> AdvancedTab(true, true, 61_000_000, emptyList(), {}, {}, {}, onSafe = {})
                 SettingsTab.GRAPHICS -> {
-                    DriverSettingContent(driverChoices(drivers, null), drivers[0].id, "The game crashed while starting with ${drivers[0].name}, so it uses Android's own driver now.", true, {}, {}, {})
+                    DriverSettingContent(driverChoices(drivers, null), drivers[0].id, "The game crashed while starting with ${drivers[0].name}, so it uses Android's own driver now.", true, null, {}, {}, {})
                     val all = PortHubApp.services.recipes.all
                     OptionsTab(all.first { it.id == "darkwood-unity" }.settings!!.options, mapOf("resolution" to "720"), true, false, {}) { _, _ -> }
                 }
