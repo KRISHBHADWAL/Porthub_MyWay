@@ -23,8 +23,34 @@ class AndroidVideoTest(unittest.TestCase):
 using System.Text;
 static partial class Gles3
 {
+    static byte[] Mapping(long target)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write(2);
+        foreach (var (name, id) in new[] { ("Hidden/VideoDecode", 42L), ("Hidden/VideoDecodeAndroid", target) })
+        {
+            writer.Write(id == 0 ? 0 : 2);
+            writer.Write(id);
+            writer.Write(name.Length);
+            writer.Write(Encoding.ASCII.GetBytes(name));
+            while (stream.Length % 4 != 0) writer.Write((byte)0);
+        }
+        return stream.ToArray();
+    }
+
     static int Main()
     {
+        var map = Mapping(0);
+        MapVideo(map, 42);
+        if (!map.SequenceEqual(Mapping(42))) return 6;
+        foreach (var (source, dest) in new[] { (41, 0), (42, 84) })
+        {
+            var invalidMap = Mapping(dest);
+            try { MapVideo(invalidMap, source); return 7; }
+            catch (InvalidDataException) { }
+            if (!invalidMap.SequenceEqual(Mapping(dest))) return 8;
+        }
         if (VideoPass("Flip_RGBA_To_RGBA") != "RGBAExternal_To_RGBA") return 1;
         if (VideoPass("Flip_RGBASplit_To_RGBA") != "RGBASplitExternal_To_RGBA") return 2;
         if (VideoPass("YCbCr_To_RGB1") != null) return 3;
