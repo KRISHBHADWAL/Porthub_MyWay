@@ -10,7 +10,8 @@ class AndroidVideoTest(unittest.TestCase):
     def test_external_sampler_is_fragment_only(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            shutil.copy(Path(__file__).resolve().parents[1] / 'patcher/Video.cs', root)
+            for name in ['Video.cs', 'UnityFile.cs', 'CommonStrings.cs']:
+                shutil.copy(Path(__file__).resolve().parents[1] / 'patcher' / name, root)
             (root / 'VideoTest.csproj').write_text("""<Project Sdk="Microsoft.NET.Sdk">
                 <PropertyGroup>
                     <OutputType>Exe</OutputType>
@@ -21,8 +22,46 @@ class AndroidVideoTest(unittest.TestCase):
             </Project>""")
             (root / 'Test.cs').write_text(r'''
 using System.Text;
+using System.Buffers.Binary;
 static partial class Gles3
 {
+    // A format 22 file with a single shader type and space between two object IDs.
+    static void CheckInsertion()
+    {
+        var bytes = new byte[208];
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(8), 22);
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20), 136);
+        BinaryPrimitives.WriteInt64BigEndian(bytes.AsSpan(24), bytes.Length);
+        BinaryPrimitives.WriteInt64BigEndian(bytes.AsSpan(32), 192);
+        using var stream = new MemoryStream(bytes);
+        using var writer = new BinaryWriter(stream);
+        stream.Position = 48;
+        writer.Write(Encoding.ASCII.GetBytes("2022.3.0f1\0"));
+        writer.Write(19);
+        writer.Write(false);
+        writer.Write(1);
+        writer.Write(48);
+        writer.Write(new byte[19]);
+        writer.Write(2);
+        foreach (int i in new[]{0, 1})
+        {
+            stream.Position = (stream.Position + 3) & ~3L;
+            writer.Write(42L + 2 * i);
+            writer.Write(8L * i);
+            writer.Write(1);
+            writer.Write(0);
+            bytes[192 + 8 * i] = (byte)(42 + 2 * i);
+        }
+        var file = new UnityFile(bytes);
+        try { file.InsertAfter(file.Objects[0], 44, [99]); throw new Exception("occupied ID"); }
+        catch (InvalidDataException) { }
+        file.InsertAfter(file.Objects[0], 43, [43]);
+        var result = new UnityFile(file.Save());
+        if (!result.Objects.Select(o => o.PathId).SequenceEqual(new long[] {42,43,44}) ||
+            result.Objects.Any(o => o.ClassId != 48 || o.Data.Single() != o.PathId))
+            throw new Exception("object table did not round trip");
+    }
+
     static byte[] Mapping(long target)
     {
         using var stream = new MemoryStream();
@@ -41,6 +80,7 @@ static partial class Gles3
 
     static int Main()
     {
+        CheckInsertion();
         var map = Mapping(0);
         var reference = MapVideo(map, 42);
         if (!map.SequenceEqual(Mapping(43))) return 6;
