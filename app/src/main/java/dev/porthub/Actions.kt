@@ -2471,7 +2471,8 @@ class Actions(private val ctx: Context) {
     private suspend fun installSaying(apk: java.io.File, vararg keys: String, confirm: String = "Confirm the install in Android's dialog…"): String {
         fun say(progress: Float?, message: String) = keys.forEach { k -> s.jobs.update(k) { it.copy(progress = progress, message = message) } }
         say(null, "Getting the app ready to install…")
-        return s.installer.install(apk, { say(it, "Getting the app ready to install…") }, { say(null, confirm) }).also { say(null, "Installed. Finishing up…") }
+        return s.installer.install(apk, { say(it, "Getting the app ready to install…") }, { say(null, confirm) })
+            .also { say(null, "Installed. Finishing up…"); s.journal.installed(it, s.installer.signer(it)) }
     }
 
     private suspend fun doInstall(recipe: Recipe, key: String): String {
@@ -2487,6 +2488,7 @@ class Actions(private val ctx: Context) {
             replaceOtherKey(recipe, ready, key)
             val pkg = installSaying(ready, key)
             s.installer.rememberPackage(recipe.id, pkg)
+            s.journal.installed(pkg, s.installer.signer(pkg), recipe.id)
             s.installer.rememberRelease(pkg, apk.version)
             return "Installed $pkg"
         } finally {

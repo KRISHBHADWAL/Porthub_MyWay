@@ -70,6 +70,26 @@ class SetupJournalTest {
         assertTrue(dir.listFiles().orEmpty().isEmpty())
     }
 
+    @Test fun anAppPortHubInstallsAgainIsItsOwn() {
+        var time = 1L
+        val j = SetupJournal(dir) { time }
+        for (r in listOf("a", "b", "other")) {
+            j.begin(r, "g", r); j.update(r) { it.copy(packageName = if (r == "other") "x" else "launcher", signer = "old") }; j.done(r)
+        }
+        j.begin("unfinished", "g", "U")
+        time = 9
+        assertEquals(Readiness.REPLACED, Readiness.of(j["a"], "new", placing = false, automatic = true))
+        j.installed("launcher", "new")
+        for (r in listOf("a", "b")) {
+            assertEquals(Readiness.READY, Readiness.of(reopened()[r], "new", placing = false, automatic = true))
+            assertEquals(1L, reopened()[r]!!.updatedAt)
+        }
+        assertEquals("old", j["other"]!!.signer)
+        j.installed("renamed", "new", "other")
+        assertEquals("renamed" to "new", j["other"]!!.let { it.packageName to it.signer })
+        assertNull(j["unfinished"]!!.signer)
+    }
+
     @Test fun aDamagedRecordIsIgnored() {
         SetupJournal(dir).begin("r", "g", "G")
         dir.listFiles()!!.single().writeText("{\"recipe\":")
