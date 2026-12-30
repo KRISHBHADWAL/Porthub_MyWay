@@ -38,6 +38,7 @@ class RuntimesTest {
         "darkwood-unity" to Pinned("dev.porthub.darkwood", "Darkwood_Data", "2021.3.30f1", "57fae6037195", null, "PortHub/Darkwood/Saves", 274520),
         "ori-de-unity" to Pinned("dev.porthub.ori", "oriDE_Data", "5.3.2f1", "fd0345dae257", null, "PortHub/Ori and the Blind Forest Definitive Edition/Saves/Ori and the Blind Forest DE", 387290),
         "slime-rancher-unity" to Pinned("dev.porthub.slimerancher", "SlimeRancher_Data", "2019.4.29f1", "0e6e3ca61244", "cedf475588b4", "PortHub/Slime Rancher/Saves", 433340),
+        "monster-train-unity" to Pinned("dev.porthub.monstertrain", "MonsterTrain_Data", "2019.4.4f1", "7319da726777", "fb8f50a3c664", "PortHub/Monster Train/Saves", 1102190),
         "risk-of-rain-2-unity" to Pinned("dev.porthub.ror2", "Risk of Rain 2_Data", "2021.3.45f2", "0e4476332c90", "1d286ba194ec", "PortHub/Risk of Rain 2", 632360),
     )
     private val games = pinned.keys.map { id -> recipes.single { it.id == id } }
