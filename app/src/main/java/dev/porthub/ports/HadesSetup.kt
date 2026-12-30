@@ -56,10 +56,11 @@ object HadesSetup {
         "drivers=on\ntouch=on\n" + (if (bc3) "bc3=on\n" else "") + hostProperties
     /**
      * The engine reads the game's BC3 textures instead of the 720p ones, which are BC7, when the graphics driver can't
-     * read BC7. They're a folder of their own in the Steam download, with the same names.
+     * read BC7. They're a folder of their own in the Steam download, with the same names. A driver that says it can't read
+     * BC3 either, like Mali's, gets the 720p ones: the runner then turns them into something it can read, and BC7 is the better source.
      */
-    fun fitted(recipe: Recipe, bc7: Boolean?): Recipe {
-        if (recipe.hadesAudio == null || bc7 != false) return recipe
+    fun fitted(recipe: Recipe, bc7: Boolean?, bc3: Boolean?): Recipe {
+        if (recipe.hadesAudio == null || bc7 != false || bc3 == false) return recipe
         fun List<String>.bc3() = map { it.replace("Content/Win/Packages/720p/", "Content/Win/Packages/BC3/") }
         return recipe.copy(
             steam = recipe.steam.copy(files = recipe.steam.files.bc3()),

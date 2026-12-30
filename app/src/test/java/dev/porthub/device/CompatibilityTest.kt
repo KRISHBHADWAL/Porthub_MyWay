@@ -165,6 +165,8 @@ class CompatibilityTest {
         vulkanFeatures = listOf("robustBufferAccess", "geometryShader", "shaderStorageImageWriteWithoutFormat", "depthClamp", "depthBiasClamp", "sampleRateShading"),
         vulkanExtensions = listOf("VK_KHR_swapchain", "VK_EXT_transform_feedback"),
     )
+    /** One that lacks what no runner of ours stands in for. */
+    private val weak = mali.copy(vulkanFeatures = mali.vulkanFeatures.orEmpty() - "geometryShader")
     /** One with everything the bundled rules ask for, like the Retroid's and the Thor's. */
     private val able = retroid.copy(
         bc7 = true, bc3 = true, vulkanFeatures = bundled.needs.flatMap { it.features }, vulkanExtensions = bundled.needs.flatMap { it.extensions } + "VK_KHR_swapchain",
@@ -172,15 +174,15 @@ class CompatibilityTest {
     private val hades = RecipeRepository.parse(File("../tools/hades-runner/recipe.json").readText()).single()
 
     @Test fun aDriverWithoutWhatARunnerNeedsIsNamed() {
-        for (id in listOf("holocure-windows", "otxo-windows", "hades2-macos")) {
+        for (id in listOf("holocure-windows", "otxo-windows")) {
             val recipe = recipes.single { it.id == id }
-            val c = CompatibilityResolver.check(recipe, mali, bundled)
+            assertTrue("the runner stands in for the rest", CompatibilityResolver.check(recipe, mali, bundled).let { it.unmet.isEmpty() && it.advice.isEmpty() })
+            val c = CompatibilityResolver.check(recipe, weak, bundled)
             assertEquals(id, Fit.UNFIT, c.fit)
             assertTrue(c.unmet.single(), "Mali-G68 MC4" in c.unmet.single() && "Settings" in c.unmet.single())
             assertTrue(id, CompatibilityResolver.check(recipe, able, bundled).let { it.unmet.isEmpty() && it.advice.isEmpty() })
         }
-        assertTrue("shaderClipDistance" in CompatibilityResolver.check(recipes.single { it.id == "otxo-windows" }, mali, bundled).unmet.single())
-        assertTrue("VK_KHR_push_descriptor" in CompatibilityResolver.check(recipes.single { it.id == "hades2-macos" }, mali, bundled).unmet.single())
+        assertTrue("geometryShader" in CompatibilityResolver.check(recipes.single { it.id == "otxo-windows" }, weak, bundled).unmet.single())
     }
 
     @Test fun otherGamesDontCareWhatThatDriverLacks() {
@@ -190,8 +192,12 @@ class CompatibilityTest {
         }
     }
 
-    @Test fun hadesWarnsWithoutItsTexturesAndNeedsOnlyOneKind() {
-        assertEquals(Fit.LIMITED, CompatibilityResolver.check(hades, mali, bundled).fit)
+    @Test fun hadesWarnsWhenItsTexturesHaveToBeConverted() {
+        for (game in listOf(hades, recipes.single { it.id == "hades2-macos" })) {
+            val c = CompatibilityResolver.check(game, mali, bundled)
+            assertEquals(Fit.LIMITED, c.fit)
+            assertTrue(c.unmet.isEmpty() && "converted" in c.advice.single())
+        }
         assertEquals("BC3 will do", emptyList<String>(), CompatibilityResolver.check(hades, able.copy(bc7 = false), bundled).advice)
         val unsaid = CompatibilityResolver.check(hades, able.copy(bc7 = false, bc3 = null), bundled)
         assertEquals(Fit.UNKNOWN, unsaid.fit)
@@ -199,7 +205,7 @@ class CompatibilityTest {
     }
 
     @Test fun aDriverThatWasntAskedIsNeverHeldAgainstIt() {
-        val game = recipes.single { it.id == "hades2-macos" }
+        val game = recipes.single { it.id == "holocure-windows" }
         assertTrue(CompatibilityResolver.check(game, retroid.copy(vulkanFeatures = null, vulkanExtensions = emptyList()), bundled).unmet.isEmpty())
         val windows = CompatibilityResolver.check(recipes.single { it.id == "otxo-windows" }, mali.copy(vulkanFeatures = null), bundled)
         assertEquals(Fit.UNKNOWN, windows.fit)
@@ -212,7 +218,7 @@ class CompatibilityTest {
         assertEquals("1.2", mali.with(added).vulkan)
         assertTrue(CompatibilityResolver.check(game, mali.with(added), bundled).unmet.isEmpty())
         // One that lacks them too is named in the reason, not Android's own.
-        assertTrue("Panfrost" in CompatibilityResolver.check(game, mali.with(added.copy(features = mali.vulkanFeatures)), bundled).unmet.single())
+        assertTrue("Panfrost" in CompatibilityResolver.check(game, mali.with(added.copy(features = weak.vulkanFeatures)), bundled).unmet.single())
         // Added with an older PortHub, and not asked again yet.
         assertTrue(CompatibilityResolver.check(game, mali.with(added.copy(features = null)), bundled).unmet.isEmpty())
     }
@@ -222,7 +228,8 @@ class CompatibilityTest {
         assertNull(DeviceProfiles.features(said))
         assertEquals(listOf("alphaToOne", "depthClamp"), DeviceProfiles.features(said + ("vulkan.features" to listOf("1"))))
         assertEquals(emptyList<String>(), DeviceProfiles.features(mapOf("vulkan.features" to listOf("1"))))
-        assertEquals("fillModeNonSolid, shaderClipDistance, shaderCullDistance, VK_KHR_push_descriptor, VK_EXT_extended_dynamic_state", DeviceProfiles.missing(mali, bundled))
+        assertNull(DeviceProfiles.missing(mali, bundled))
+        assertEquals("geometryShader", DeviceProfiles.missing(weak, bundled))
         assertNull(DeviceProfiles.missing(able, bundled))
         assertNull(DeviceProfiles.missing(retroid, bundled))
     }

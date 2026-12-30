@@ -519,7 +519,7 @@ class Actions(private val ctx: Context) {
 
     /** The build [recipe] needs of [game]. */
     /** [recipe] with the files this device's graphics driver needs. */
-    private fun fitted(recipe: Recipe) = HadesSetup.fitted(recipe, s.device.profile.value.bc7)
+    private fun fitted(recipe: Recipe) = s.device.profile.value.let { HadesSetup.fitted(recipe, it.bc7, it.bc3) }
 
     fun requestFor(recipe: Recipe, game: LibraryGame): BuildRequest {
         val request = fitted(recipe).buildRequest(game, branchFor(recipe, game))

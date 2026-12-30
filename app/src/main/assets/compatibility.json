@@ -20,20 +20,20 @@
   {
    "runner": "macos",
    "vulkan": "1.1",
-   "extensions": ["VK_KHR_push_descriptor", "VK_EXT_extended_dynamic_state"],
+   "textures": ["BC7"],
    "tested": true,
-   "evidence": "tools/macos-runner/src/mtl.cpp asks for Vulkan 1.1 and always turns on both extensions; plays on the Retroid Pocket 5, which has exactly 1.1 and both"
+   "evidence": "tools/macos-runner/src/mtl.cpp asks for Vulkan 1.1; plays on the Retroid Pocket 5, which has exactly that. PC textures, VK_KHR_push_descriptor and VK_EXT_extended_dynamic_state it does without"
   },
   {
    "runner": "windows",
-   "features": ["robustBufferAccess", "geometryShader", "shaderStorageImageWriteWithoutFormat", "depthClamp", "depthBiasClamp", "fillModeNonSolid", "sampleRateShading", "shaderClipDistance", "shaderCullDistance"],
+   "features": ["robustBufferAccess", "geometryShader", "shaderStorageImageWriteWithoutFormat", "depthClamp", "depthBiasClamp", "sampleRateShading"],
    "tested": true,
-   "evidence": "DXVK 1.10.3, src/d3d11/d3d11_device.cpp GetDeviceFeatures: without these it refuses every Direct3D level. It wants textureCompressionBC too, which the runner answers for. Higher levels want more, and the games' own lowest level isn't known, so those aren't here"
+   "evidence": "DXVK 1.10.3, src/d3d11/d3d11_device.cpp GetDeviceFeatures: without these it refuses every Direct3D level. It wants textureCompressionBC, fillModeNonSolid, shaderClipDistance and shaderCullDistance too, which the runner stands in for (tools/windows-runner/src/vk_gaps.c, tools/hades-runner/bc_layer.c). Higher levels want more, and the games' own lowest level isn't known, so those aren't here"
   },
   {
    "runner": "hades",
    "textures": ["BC7", "BC3"],
-   "evidence": "the engine's packages are BC7 (720p) or BC3. A warning only: Hades plays on a Galaxy S24 FE (Xclipse 940), and nobody has written down what its driver says about BC3"
+   "evidence": "the engine's packages are BC7 (720p) or BC3. The runner converts them (tools/hades-runner/bc_layer.c); on a Mali-G68 MC4 (Redmi 22101316UG, 2026-12-30) the pictures are right and the first room of a run plays at about 15 FPS"
   },
   {
    "recipe": "darkwood-unity",

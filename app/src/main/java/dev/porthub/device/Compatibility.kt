@@ -79,7 +79,7 @@ data class PortNeeds(
  *
  * It's about one [recipe], or about every game on a [runner] of ours: "windows", "macos" or "hades". A runner's rule holds
  * for the games added to it later. The Vulkan version says little about what a driver can do, so a rule can also name the
- * [features] and [extensions] it can't do without, and the PC [textures] ("BC7", "BC3") of which it needs any one.
+ * [features] and [extensions] it can't do without, and the PC [textures] ("BC7", "BC3") of which it reads any one; without them the runner converts the pictures.
  */
 @Serializable
 data class NeedRule(
@@ -215,7 +215,7 @@ object CompatibilityResolver {
                 val reads = n.textures.map(device::reads)
                 if (true !in reads) {
                     if (null in reads) unknown = true
-                    else out += "$driver says it can't read this game's pictures (${n.textures.joinToString(" or ")}), so they may be missing or the game may close.$other"
+                    else advice += "$driver can't read this game's pictures as they are, so they're converted while it loads. That takes longer and more memory, and the game may run slowly.$other"
                 }
             }
             if (n.gpu != null) {

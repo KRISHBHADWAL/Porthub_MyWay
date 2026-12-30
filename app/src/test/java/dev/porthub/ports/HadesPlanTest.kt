@@ -53,9 +53,11 @@ class HadesPlanTest {
     }
 
     @Test fun driversWithoutBc7GetTheBc3Textures() {
-        assertSame(recipe, HadesSetup.fitted(recipe, true))
-        assertSame(recipe, HadesSetup.fitted(recipe, null))
-        val bc3 = HadesSetup.fitted(recipe, false)
+        assertSame(recipe, HadesSetup.fitted(recipe, true, true))
+        assertSame(recipe, HadesSetup.fitted(recipe, null, null))
+        assertSame("the runner unpacks them", recipe, HadesSetup.fitted(recipe, false, false))
+        assertEquals(HadesSetup.fitted(recipe, false, true), HadesSetup.fitted(recipe, false, null))
+        val bc3 = HadesSetup.fitted(recipe, false, true)
         assertEquals(bc3.steam.files, bc3.data.include)
         assertTrue("Content/Win/Packages/BC3/**" in bc3.steam.files)
         assertTrue("Content/Win/Packages/BC3/Launch.pkg" in bc3.data.requiredFiles)
