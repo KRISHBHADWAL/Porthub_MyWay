@@ -6682,6 +6682,98 @@
       ]
     },
     {
+      "id": "monster-train-unity",
+      "androidApp": "com.ShinyShoe.MonsterTrain",
+      "experimental": true,
+      "name": "Monster Train (PortHub Unity runner)",
+      "game": "Monster Train",
+      "steamAppIds": [
+        1102190
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ]
+      },
+      "apk": {
+        "packageName": "dev.porthub.monstertrain"
+      },
+      "data": {
+        "mode": "unity"
+      },
+      "saves": {
+        "cloud": "%WinAppDataLocalLow%Shiny Shoe/MonsterTrain/",
+        "target": "PortHub/Monster Train/Saves",
+        "exclude": [
+          "production_save/",
+          "Player.log",
+          "Player-prev.log",
+          "logfile.log",
+          "steam_autocloud.vdf"
+        ],
+        "whole": [
+          "run-history/"
+        ]
+      },
+      "config": {
+        "files": [
+          "PortHub/Monster Train/Saves/preferences.json",
+          "PortHub/Monster Train/Saves/production_save/preferences-local.json"
+        ]
+      },
+      "unity": {
+        "player": {
+          "version": "2019.4.4f1",
+          "url": "https://download.unity3d.com/download_unity/1f1dac67805b/MacEditorTargetInstaller/UnitySetup-Android-Support-for-Editor-2019.4.4f1.pkg",
+          "sha256": "7319da72677755b5f17c16f466393a5b2394d309cd8feceee858fae4d9689527",
+          "size": 328464411,
+          "libs": [
+            "Variations/mono/Release/Libs/armeabi-v7a/libmain.so",
+            "Variations/mono/Release/Libs/armeabi-v7a/libunity.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libmonobdwgc-2.0.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libMonoPosixHelper.so"
+          ],
+          "patchLibunity": false
+        },
+        "dataDir": "MonsterTrain_Data",
+        "packageName": "dev.porthub.monstertrain",
+        "needsSteam": true,
+        "sqlite": true,
+        "xinput": true,
+        "stubLibs": [
+          "steam_api64",
+          "sdkencryptedappticket64",
+          "discord-rpc",
+          "user32",
+          "kernel32",
+          "shell32",
+          "HadesNativeWindowsUtil",
+          "AVProVideo"
+        ],
+        "settings": [
+          "BuildSettings.m_GraphicsAPIs=11"
+        ],
+        "classLibs": {
+          "version": "2019.4.4f1",
+          "url": "https://download.unity3d.com/download_unity/1f1dac67805b/LinuxEditorInstaller/Unity-2019.4.4f1.tar.xz",
+          "folder": "Editor/Data/MonoBleedingEdge/lib/mono/unityjit/",
+          "digest": "fb8f50a3c664a619b3cf5b99032cb01a13ff979824fcbb725e20d4cfc50c5a55",
+          "download": 639819776
+        },
+        "gles3": [
+          "Resources/unity_builtin_extra",
+          "globalgamemanagers.assets",
+          "resources.assets",
+          "sharedassets*.assets"
+        ],
+        "gles3Bundles": true,
+        "unityArgs": "-force-gles30",
+        "frameRate": 60
+      },
+      "notes": "Runs your Windows copy on Unity’s Android player. Requires 32-bit ARM support and OpenGL ES 3. The first setup downloads about 328 MB for the player and reads about 640 MB of Unity’s Linux editor for Mono. Allow storage access for the game files and saves. Steam copies need ownership confirmation through PortHub. Cloud saves are download only. DLC, achievements, online play and Workshop mods are unsupported. The developer also sells a separate Android edition."
+    },
+    {
       "id": "slime-rancher-unity",
       "androidApp": "com.playdigious.slimerancher",
       "tested": { "SlimeRancher_Data/Managed/Assembly-CSharp.dll": ["sha1:57f14be75c690498eaf801230d0aad331cbdeb9f"] },
