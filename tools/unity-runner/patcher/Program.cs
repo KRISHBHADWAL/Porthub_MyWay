@@ -9,6 +9,7 @@
 //        patcher streams <bin/Data> <out dir> <dir on the device>   (moves .resS/.resource data out of the APK; Unity 2021)
 //        patcher libunity <in libunity.so> <out libunity.so>
 //        patcher gles3 <shaderxlat> <work dir> <serialized file>...   (OpenGL ES 3 shaders for D3D11-only Unity 5.3, 2020.3, 2021 and 2022 shaders)
+//        patcher textures <serialized file>...   (DXT1, DXT5 and BC7 textures to ETC2, with the .resS files next to them)
 //        patcher roundtrip <layouts.json> <serialized file>...   (check: re-writes every object with a layout)
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -22,6 +23,7 @@ switch (mode)
     case "libunity": Prep.Libunity(args[1], args[2]); return;
     case "streams": Streams.Move(args[1], args[2], args[3], args.Length > 4 ? args[4] : null); return;
     case "gles3": Gles3.Run(args[1], args[2], args.Skip(3)); return;
+    case "textures": Textures.Run(args.Skip(1)); return;
     case "dumpgles": Gles3.Dump(args[1], args[2], args.Length > 3 ? int.Parse(args[3]) : 6); return;
     case "roundtrip": Prep.Roundtrip(args[1], args.Skip(2)); return;
 }

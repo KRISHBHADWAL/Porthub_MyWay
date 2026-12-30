@@ -33,7 +33,24 @@ data class InstalledDriver(
     val info: String? = null,
     /** The firmware it was tested on. A system update can change what it relies on, so it's tested again then. */
     val testedOn: String = "",
+    /** What it can do, as in [DeviceProfile]. Null [features]: it was tested before PortHub asked. */
+    val features: List<String>? = null,
+    val extensions: List<String> = emptyList(),
+    val bc7: Boolean? = null,
+    val bc3: Boolean? = null,
 )
+
+/** Where a player can find a driver for their graphics chip: a project with its source and a licence. PortHub only links to it. */
+class DriverSource(val name: String, val author: String, val page: String, val which: String) {
+    companion object {
+        private val XCLIPSE = DriverSource(
+            "RADV for Xclipse", "JimVulkan", "https://github.com/JimVulkan/radv-xclipse/releases",
+            "Take the zip without \"wayland\" or \"glibc\" in its name.",
+        )
+        /** For the chip Vulkan calls [gpu], like "Samsung Xclipse 940". */
+        fun of(gpu: String?): DriverSource? = XCLIPSE.takeIf { gpu?.contains("Xclipse", ignoreCase = true) == true }
+    }
+}
 
 /**
  * The package format of AdrenoTools, which emulators use too: a zip of .so files and a meta.json. Nothing in it is run

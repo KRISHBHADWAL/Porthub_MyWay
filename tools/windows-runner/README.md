@@ -43,6 +43,23 @@ driver, the GPU features before the BC workaround, the D3D11 result and the firs
 Compare with a safe start on the same game files. Passing the driver test alone doesn't tell us
 whether DXVK can draw the game.
 
+## Drivers that lack what a PC has
+
+Mali's drivers, for one, can't read PC textures and lack features that DXVK insists on. The runner fills in for them:
+
+- **PC textures** (BC1 to BC5 and BC7; not BC6H): `../hades-runner/bc_layer.c` stands between DXVK and the driver and converts each texture when it's uploaded, to plain pixels while a sixteenth of the device's memory lasts and then to ETC2, which every phone reads.
+- **Features** (`src/vk_gaps.c`): wireframe is drawn solid, only the first viewport is used, dual-source blending becomes single-source, and a multi-draw becomes several draws. A shader that names clip or cull distances without using them loses the name.
+- **Shaders:** Mali gives wrong results for a composite constant made of specialization constants, so it becomes a specialization constant itself. Found by [leegao](https://leegao.github.io/winlator-internals/2025/08/10/OpCompositeConstant.html) for Winlator.
+
+The log names each stand-in a game really uses (`[gaps]`, `[bc]`). To try them on a device that needs none:
+
+```sh
+adb shell setprop debug.porthub.bc 0      # as if the driver couldn't read PC textures
+adb shell setprop debug.porthub.gaps 1    # as if it had none of the features
+```
+
+Tested on a Redmi phone with a Mali-G68 MC4: OTXO's first level and HoloCure's intro run at 56 to 60 FPS.
+
 ## Building
 
 Build Box64 0.4.4 for Android first, as in `../unity-runner/il2cpp/build.sh`. Use the same

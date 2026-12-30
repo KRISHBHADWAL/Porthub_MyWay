@@ -31,7 +31,9 @@ void windows_vk_lost(void);
     F(vkGetPhysicalDeviceProperties) F(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) \
     F(vkGetPhysicalDeviceSurfaceFormatsKHR) F(vkGetPhysicalDeviceSurfacePresentModesKHR) \
     F(vkGetPhysicalDeviceSurfaceSupportKHR) F(vkGetPipelineCacheData) F(vkGetSwapchainImagesKHR) \
-    F(vkQueuePresentKHR) F(vkQueueSubmit) F(vkResetFences) F(vkWaitForFences)
+    F(vkGetPhysicalDeviceFormatProperties2) F(vkGetPhysicalDeviceImageFormatProperties) \
+    F(vkGetPhysicalDeviceImageFormatProperties2) F(vkCmdSetViewport) F(vkCmdSetScissor) F(vkCmdDrawIndirect) \
+    F(vkCmdDrawIndexedIndirect) F(vkQueuePresentKHR) F(vkQueueSubmit) F(vkResetFences) F(vkWaitForFences)
 
 // Keep these private: an exported variable named like a Vulkan function can
 // shadow the function when the loader opens a driver.

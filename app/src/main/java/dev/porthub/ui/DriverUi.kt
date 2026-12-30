@@ -24,12 +24,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.porthub.PortHubApp
 import dev.porthub.device.DriverPolicy
+import dev.porthub.device.DriverSource
 import dev.porthub.device.InstalledDriver
 import dev.porthub.ports.PortStatus
 import dev.porthub.ports.Recipe
@@ -42,6 +44,7 @@ internal fun DriverLibrary(onDismiss: () -> Unit) {
     val s = PortHubApp.services
     val drivers = s.drivers
     val installed by drivers.installed.collectAsStateWithLifecycle()
+    val profile by s.device.profile.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var global by remember { mutableStateOf(drivers.global) }
     var busy by remember { mutableStateOf<String?>(null) }
@@ -61,6 +64,11 @@ internal fun DriverLibrary(onDismiss: () -> Unit) {
                 Text("Add a graphics driver", style = MaterialTheme.typography.titleLarge)
                 Text("Pick a driver package (.zip) made for AdrenoTools, like the ones emulators use. PortHub tests it on this device before adding it.")
                 Text("A driver is a program that runs inside your game. Only add one from a source you trust.", color = PanelColors.subtle)
+                DriverSource.of(profile.gpu)?.let { from ->
+                    val uri = LocalUriHandler.current
+                    Text("For this chip there's ${from.name}, an open-source driver by ${from.author}. We haven't been able to test it with our games. ${from.which}")
+                    PanelButton("Open its download page", { runCatching { uri.openUri(from.page) } })
+                }
                 PanelButton("Choose a package", {
                     adding = false
                     work("Testing the driver on this device") { s.actions.pickFile()?.let { uri -> "Added ${drivers.add(uri).name}. Choose it here for all games, or in a game's Graphics settings." } }

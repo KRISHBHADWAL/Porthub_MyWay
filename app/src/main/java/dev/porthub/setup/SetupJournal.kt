@@ -107,14 +107,25 @@ class SetupJournal(private val dir: File, private val now: () -> Long = System::
     fun stop(recipe: String, error: String?) = update(recipe) { it.copy(status = SetupStatus.STOPPED, error = error) }
     fun done(recipe: String) = update(recipe) { it.copy(status = SetupStatus.DONE, error = null, built = null) }
 
+    /**
+     * PortHub itself installed [packageName], also outside a setup: every finished setup that uses it goes by its [signer] from now
+     * on, or a port whose signature changed would count as somebody else's for good. When they were set up stays as it was.
+     * [recipe]: the port it was installed for, whose app may have had another name before.
+     */
+    fun installed(packageName: String, signer: String?, recipe: String? = null) {
+        if (signer == null) return
+        _records.value.values.filter { (it.packageName == packageName || it.recipe == recipe) && it.signer != null && it.signer != signer }
+            .forEach { put(it.copy(packageName = packageName, signer = signer), it.updatedAt) }
+    }
+
     fun forget(recipe: String) {
         file(recipe).delete()
         _records.update { it - recipe }
     }
 
     @Synchronized
-    private fun put(record: SetupRecord) {
-        val r = record.copy(updatedAt = now())
+    private fun put(record: SetupRecord, at: Long = now()) {
+        val r = record.copy(updatedAt = at)
         _records.update { it + (r.recipe to r) }
         // Written beside and renamed, so a cut-off write leaves the old record. Setup works without a journal too.
         runCatching {

@@ -78,4 +78,9 @@ class DriverPackageTest {
             if (d.minApi > 33) assertThrows(IOException::class.java) { DriverPackage.unpack(z.inputStream(), "id", tmp.newFolder(), 33) }
         }
     }
+
+    @Test fun aDriverIsOnlySuggestedForItsOwnChip() {
+        assertEquals("RADV for Xclipse", DriverSource.of("Samsung Xclipse 940")?.name)
+        for (gpu in listOf("Adreno (TM) 650", "Mali-G68 MC4", null)) assertEquals(null, DriverSource.of(gpu))
+    }
 }
