@@ -182,7 +182,12 @@ static partial class Gles3
                     var pre = pairs[c.Key];
                     if (!File.Exists(pre + ".glsl")) { failed++; continue; }
                     var glsl = File.ReadAllBytes(pre + ".glsl");
-                    if (external != null) glsl = ExternalVideo(glsl);
+                    if (external != null)
+                    {
+                        glsl = ExternalVideo(glsl);
+                        // Unity 2019.4 already flips the decoder surface on Android.
+                        if (pairStages) glsl = FlipYFix(glsl);
+                    }
                     if (FlipY.IsMatch(name)) glsl = FlipYFix(glsl);
                     glsl = FixShadowCaster(glsl);
                     glsl = MatchInterpolation(glsl);
