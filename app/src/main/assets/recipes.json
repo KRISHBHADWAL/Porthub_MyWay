@@ -6741,6 +6741,7 @@
           "patchLibunity": false
         },
         "dataDir": "MonsterTrain_Data",
+        "androidVideo": true,
         "packageName": "dev.porthub.monstertrain",
         "needsSteam": true,
         "sqlite": true,
