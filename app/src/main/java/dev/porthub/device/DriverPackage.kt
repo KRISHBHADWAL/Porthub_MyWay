@@ -40,15 +40,39 @@ data class InstalledDriver(
     val bc3: Boolean? = null,
 )
 
-/** Where a player can find a driver for their graphics chip: a project with its source and a licence. PortHub only links to it. */
-class DriverSource(val name: String, val author: String, val page: String, val which: String) {
+/**
+ * A project that makes a driver for a kind of graphics chip, with its source and a licence. PortHub hosts none of it: when the
+ * player asks, it gets the newest release from the project's own page.
+ */
+class DriverSource(
+    val name: String, val author: String, val about: String, val repo: String,
+    /** The file to take from a release: projects publish others next to it, for other kinds of apps. */
+    val asset: String,
+    /** The oldest Android its package accepts. */
+    val minApi: Int,
+    private val chip: Regex,
+    /** The chips the project names, by number, with what a player of each has to know. */
+    private val chips: Map<Int, String?>,
+) {
+    val page get() = "https://github.com/$repo"
+    /** Whether [d] came from this project, whoever downloaded it. */
+    fun made(d: InstalledDriver) = d.author == author
+
+    /** What a player with [gpu] should know first. */
+    fun caution(gpu: String?): String? {
+        val number = gpu?.let { chip.find(it) }?.groupValues?.get(1)?.toIntOrNull()
+        return if (number in chips) chips[number] else "The project doesn't name ${gpu ?: "this chip"}, so it may not work."
+    }
+
     companion object {
+        private const val RAYS = "On this chip, leave ray tracing off in games: with this driver it can hang the device."
         private val XCLIPSE = DriverSource(
-            "RADV for Xclipse", "JimVulkan", "https://github.com/JimVulkan/radv-xclipse/releases",
-            "Take the zip without \"wayland\" or \"glibc\" in its name.",
+            "RADV for Xclipse", "JimVulkan", "An open-source driver for Samsung's Xclipse graphics, made from the one Linux uses for AMD graphics.",
+            "JimVulkan/radv-xclipse", "^radv-xclipse-[0-9][^/]*\\.zip$", 34, Regex("Xclipse\\s*(\\d+)?", RegexOption.IGNORE_CASE),
+            mapOf(920 to null, 530 to null, 940 to null, 540 to null, 550 to null, 950 to RAYS, 960 to RAYS),
         )
         /** For the chip Vulkan calls [gpu], like "Samsung Xclipse 940". */
-        fun of(gpu: String?): DriverSource? = XCLIPSE.takeIf { gpu?.contains("Xclipse", ignoreCase = true) == true }
+        fun of(gpu: String?): DriverSource? = listOf(XCLIPSE).firstOrNull { gpu != null && it.chip.containsMatchIn(gpu) }
     }
 }
 
