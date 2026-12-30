@@ -34,6 +34,7 @@ import dev.porthub.ports.EsdeExport
 import dev.porthub.ports.GlobalTouch
 import dev.porthub.ports.GlobalTouchSync
 import dev.porthub.ports.Recipe
+import dev.porthub.ports.FuriSetup
 import dev.porthub.ports.HadesSetup
 import dev.porthub.ports.HadesSaves
 import dev.porthub.providers.ApkProvider
@@ -1033,6 +1034,13 @@ class Actions(private val ctx: Context) {
                     .apply { st.extras.forEach { (k, v) -> putExtra(k, v) } }
             }
             ?: s.installer.launchIntent(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return false
+        if (recipe.embed != null && recipe.id == FuriSetup.ID) {
+            val cert = s.unityBuilder.signingCertificate() ?: return false
+            if (android.os.Build.VERSION.SDK_INT < 29 || pkg != FuriSetup.PACKAGE ||
+                game?.steamAppId != FuriSetup.APP ||
+                !ctx.packageManager.hasSigningCertificate(pkg, cert, android.content.pm.PackageManager.CERT_INPUT_RAW_X509)) return false
+            FuriSetup.grant(ctx, intent, s.files.dir(game), s.vault.source(game)?.takeIf { it.zip }?.uri)
+        }
         if (recipe.hadesAudio != null) {
             val cert = s.unityBuilder.signingCertificate() ?: return false
             if (pkg != HadesSetup.PACKAGE || android.os.Build.VERSION.SDK_INT < 30 ||
@@ -1900,6 +1908,11 @@ class Actions(private val ctx: Context) {
                 val plan = s.placer.plan(s.files.dir(game), recipe.data)
                 check(plan.missing.isEmpty()) { "Missing ${plan.missing.joinToString()}. Is the download complete?" }
                 val files = s.embedBuilder.embedded(plan, requireNotNull(recipe.embed))
+                if (recipe.embed != null && recipe.id == FuriSetup.ID) {
+                    check(game.steamAppId == FuriSetup.APP)
+                    downloadBaseApk(recipe, key)
+                    return FuriSetup.build(ctx, recipe, files, s.embedBuilder, progress)
+                }
                 bytes = files.sumOf { it.first.length() }
                 // The unsigned build and the signed copy exist together for a moment.
                 val free = ctx.workFiles.usableSpace
@@ -1922,6 +1935,8 @@ class Actions(private val ctx: Context) {
                 } finally {
                     apk.delete()
                 }
+                // Furi still needs the staging folder until the runner verifies its private copy.
+                if (recipe.embed != null && recipe.id == FuriSetup.ID && s.vault.source(game)?.zip != true) return ""
                 return afterPlaced(game, key(SetupPart.APP))
             }
         }

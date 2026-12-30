@@ -84,6 +84,47 @@
       "primary": true
     },
     {
+      "id": "furi-mak340",
+      "name": "Furi (Furi Port)",
+      "game": "Furi",
+      "steamAppIds": [
+        423230
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ],
+        "files": [
+          "Furi_Data/**"
+        ]
+      },
+      "apk": {
+        "repo": "MAK340/furi-port",
+        "tag": "v0.1.2",
+        "assetPattern": "^furi-port-0\\.1\\.2\\.apk$",
+        "packageName": "dev.porthub.furi"
+      },
+      "data": {
+        "mode": "private",
+        "include": [
+          "Furi_Data/**"
+        ],
+        "requiredFiles": [
+          "Furi_Data/Managed/Assembly-CSharp.dll",
+          "Furi_Data/globalgamemanagers",
+          "Furi_Data/StreamingAssets/Audio/GeneratedSoundBanks/Windows/Init.bnk",
+          "Furi_Data/StreamingAssets/aa/StandaloneWindows64"
+        ]
+      },
+      "notes": "Windows Steam build 8943087 (1.7.224s). First launch verifies and converts the base game automatically. Requires ARM64, Android 10+, 4 KB pages, GLES 3 and ASTC. Allow about 1.5 GB extra for conversion. Onnamusha DLC is unsupported.",
+      "experimental": true,
+      "verified": false,
+      "embed": {
+        "assetsDir": "porthub"
+      }
+    },
+    {
       "id": "shovel-knight-pc",
       "name": "Shovel Knight (ShovelKnight-PC)",
       "game": "Shovel Knight: Treasure Trove",
