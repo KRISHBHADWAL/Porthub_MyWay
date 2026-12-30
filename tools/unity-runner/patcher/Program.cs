@@ -538,6 +538,8 @@ if (mode == "patch")
                 cmdFixed++;
             }
         }
+        if (n == "Assembly-CSharp.dll" && libs.Contains("AVProVideo") && mod.GetType("ShinyShoe.SteamClientHades") != null)
+            cmdFixed += MonsterTrain.Adapt(mod);
         cmdFixed += Shims(mod);
         cmdFixed += LockPlayMaker(mod);
         if ((libs.Contains("steam_api64") || libs.Contains("steam_api"))) cmdFixed += NullSafeFacepunch(mod);
