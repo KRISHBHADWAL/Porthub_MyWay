@@ -146,8 +146,13 @@ data class Recipe(
     /** The game can load a graphics driver other than Android's own. Older game apps also have to advertise it over the bridge. */
     val drivers: Boolean get() = desktop != null || hadesAudio != null
 
-    /** PortHub's touch controls work in this game: the macOS, Windows and Unity runners and Hades have them. Stacklands is played by touch, with its own buttons as a mod. */
-    val touch: Boolean get() = desktop != null || hadesAudio != null || unity != null && !ownTouch
+    /** A standalone app can share layouts without becoming a runner with access to saves or other settings. */
+    val touchPackage: String? get() = when {
+        desktop != null || hadesAudio != null || godot?.gamepad == true || unity != null && !ownTouch -> bridgePackage
+        bridgePackage == null && apk.touchSignerSha256 != null -> apk.packageName
+        else -> null
+    }
+    val touch: Boolean get() = touchPackage != null
     val ownTouch: Boolean get() = unity?.mods.orEmpty().any { "touch" in it }
 
     /** Whether the game's Settings page lists its mods: what the "Mod support" badge stands for. */
@@ -320,6 +325,8 @@ data class ApkSource(
     val extraAssets: List<String> = emptyList(),
     /** A fix PortHub makes in the author's APK before installing it. */
     val patch: ApkPatch? = null,
+    /** Opt in to the shared controller. SHA-256 of the standalone app's signing certificate, not its APK. */
+    val touchSignerSha256: String? = null,
 )
 
 /**
@@ -784,6 +791,8 @@ data class GodotSpec(
     val pack: String,
     /** The game's user:// folder (its saves and settings), relative to shared storage. */
     val saves: String,
+    /** Offer the shared virtual controller only when the game reads a gamepad. Direct taps still work. */
+    val gamepad: Boolean = false,
     /** The game closes unless Steam is running. PortHub asks Steam whether the player has it before each start ([PortBridge.steam]). */
     val needsSteam: Boolean = false,
     /**

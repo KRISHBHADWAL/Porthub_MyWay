@@ -819,9 +819,22 @@ class Actions(private val ctx: Context) {
         return portStatus(recipe)
     }
 
+    private fun touchCertificate(recipe: Recipe, pkg: String): ByteArray? {
+        if (recipe.bridgePackage != null) return s.unityBuilder.signingCertificate()
+        return s.bridge.standaloneCertificate(pkg, recipe.apk.touchSignerSha256 ?: return null)
+    }
+
+    /** Standalone ports are trusted only for layouts. Keep their answers out of save and runner decisions. */
+    suspend fun settingsStatus(recipe: Recipe): PortStatus? {
+        if (recipe.bridgePackage != null) return portStatus(recipe)
+        val pkg = recipe.touchPackage ?: return null
+        val status = s.bridge.status(pkg, touchCertificate(recipe, pkg)) ?: return null
+        return PortStatus(status.running, null, null, touch = status.touch)
+    }
+
     /** The game's touch controls, after replacing them with [set] if that's given. Null: its app is too old or didn't answer. */
     suspend fun touch(recipe: Recipe, set: dev.porthub.touch.TouchSettings? = null): dev.porthub.touch.TouchSettings? =
-        recipe.bridgePackage?.takeIf { recipe.touch }?.let { s.bridge.touch(it, s.unityBuilder.signingCertificate(), set) }
+        recipe.touchPackage?.let { s.bridge.touch(it, touchCertificate(recipe, it), set) }
 
     // The touch controls belong to PortHub, not to each game: one global layout, kept here and delivered to a
     // game's app when it is opened. Edits made in a game's own quick menu are adopted back here afterwards.
@@ -843,10 +856,10 @@ class Actions(private val ctx: Context) {
      */
     suspend fun syncTouchFor(recipe: Recipe): dev.porthub.touch.TouchSettings? {
         return touchLock.withLock {
-            val pkg = recipe.bridgePackage?.takeIf { recipe.touch } ?: return null
-            val cert = s.unityBuilder.signingCertificate() ?: return null
+            val pkg = recipe.touchPackage ?: return null
+            val cert = touchCertificate(recipe, pkg) ?: return null
             val status = s.bridge.status(pkg, cert) ?: return null
-            if (status.running == true) return null
+            if (!status.touch || status.running == true) return null
             val global = globalTouchSettings()
             val local = s.bridge.touch(pkg, cert) ?: return null
             val localJson = local.toJson()
@@ -872,17 +885,16 @@ class Actions(private val ctx: Context) {
     }
 
     /** Whether [recipe]'s game has a layout of its own. */
-    fun gameTouchCustom(recipe: Recipe): Boolean = recipe.bridgePackage?.let(globalTouch::custom) == true
+    fun gameTouchCustom(recipe: Recipe): Boolean = recipe.touchPackage?.let(globalTouch::custom) == true
 
     /** The layout [recipe]'s app has now. */
-    suspend fun gameTouchSettings(recipe: Recipe): dev.porthub.touch.TouchSettings? =
-        recipe.bridgePackage?.takeIf { recipe.touch }?.let { s.bridge.touch(it, s.unityBuilder.signingCertificate()) }
+    suspend fun gameTouchSettings(recipe: Recipe): dev.porthub.touch.TouchSettings? = touch(recipe)
 
     /** Saves a layout for [recipe]'s game alone, unless it's the shared one. Null when it worked, else what to tell the player. */
     suspend fun saveGameTouch(recipe: Recipe, settings: dev.porthub.touch.TouchSettings): String? {
         return touchLock.withLock {
-            val pkg = recipe.bridgePackage?.takeIf { recipe.touch } ?: return null
-            val cert = s.unityBuilder.signingCertificate() ?: return "The game's app didn't answer."
+            val pkg = recipe.touchPackage ?: return "This game doesn't support touch layouts."
+            val cert = touchCertificate(recipe, pkg) ?: return "The game's app didn't answer."
             if (s.bridge.status(pkg, cert)?.running == true) return "The game is open. Quit it first, or use the PortHub button in the game."
             val saved = s.bridge.touch(pkg, cert, settings) ?: return "The game's app didn't take the changes."
             val json = saved.toJson()
@@ -896,8 +908,8 @@ class Actions(private val ctx: Context) {
     /** Makes [recipe]'s game use the shared layout again. */
     suspend fun useGlobalTouch(recipe: Recipe): Boolean {
         return touchLock.withLock {
-            val pkg = recipe.bridgePackage?.takeIf { recipe.touch } ?: return false
-            val cert = s.unityBuilder.signingCertificate() ?: return false
+            val pkg = recipe.touchPackage ?: return false
+            val cert = touchCertificate(recipe, pkg) ?: return false
             if (s.bridge.status(pkg, cert)?.running == true) return false
             val global = globalTouchSettings()
             val json = global.toJson()
@@ -977,7 +989,7 @@ class Actions(private val ctx: Context) {
     }
 
     private fun launchPrepared(recipe: Recipe, game: LibraryGame?, safe: Boolean, steam: Boolean? = null): Boolean {
-        val pkg = recipe.bridgePackage?.takeIf { recipe.touch && !safe } ?: return openPort(recipe, game, safe, steam)
+        val pkg = recipe.touchPackage?.takeUnless { safe } ?: return openPort(recipe, game, safe, steam)
         if (s.installer.knownPackage(recipe) == null) return false
         pendingTouchRecipe = recipe
         if (!globalTouch.waiting(pkg)) return openPort(recipe, game, safe, steam)
@@ -1063,7 +1075,7 @@ class Actions(private val ctx: Context) {
     private fun launchSettings(recipe: Recipe, l: LaunchSpec): Pair<Map<String, String>, Map<String, Boolean>> {
         val extras = launchExtras(recipe, l).toMutableMap()
         val flags = launchFlags(l).toMutableMap()
-        s.gameSettings.apply(recipe, extras, flags)
+        s.gameSettings.apply(recipe, extras, flags) { globalTouchSettings().profile() }
         return extras to flags
     }
 

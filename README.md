@@ -107,6 +107,8 @@ Without these, PortHub can't set the port up at all.
 
 ### Other ways to get there
 
+- **Use PortHub's shared touch controller.** Standalone ports can include the [touch overlay and layout provider](tools/bridge/standalone/README.md) in their own app. The player edits the shared layout under Settings → Controller & touch, or just this game under Game settings → Controls.
+
 - **Take the game's path in the intent.** Runners can add an exported activity that reads the `porthub_game_path`
   string extra and opens that game. PortHub prepares the files and starts it (`launch` in the recipe). There's also
   an optional `porthub_touch` extra for on-screen buttons; see the LÖVE and RotatingartLauncher forks.
@@ -245,6 +247,14 @@ embed build.
   storage (see [Recipes](#recipes)). PortHub asks if both copies changed, and backs up what it replaces.
 - **Smarter downloads:** an existing Steam download is checked locally instead of fetched again.
 
+### Shared positions in GameMaker games
+
+For Butterscotch games with action buttons, open **Game settings → Controls → Touch overlay → Shared positions from PortHub**. Edit the shared profile under **Settings → Controller & touch**. Launch from PortHub to apply changes. Remake any home-screen shortcut app to refresh its copy. Choose the original layout to switch back.
+
+Butterscotch still draws its own controls. Each game keeps its actions, keyboard bindings, menu and fast-forward controls. The shared profile supplies positions, sizes and opacity for matching controls. If a button is missing from the profile, it keeps its original placement. A layout chosen in Butterscotch itself takes precedence. VA-11 HALL-A uses a pointer and keeps its existing controls.
+
+For recipes, add `"sharedPositions": {}` to a choice in a controls option for a GameMaker game with a `launch.layout`. For keyboard buttons, name their positions explicitly, for example `"sharedPositions": {"keyboard": {"90": "A", "88": "B"}}`. This keeps Z and X as the actions at those positions.
+
 ## Console ports from your own backups
 
 Console ports are in, but they're not what we're working on right now. The focus is games you can set up straight
@@ -280,6 +290,8 @@ from a console release only; their page points to the Consoles tab.
 | Field | Use |
 | --- | --- |
 | `apk.repo`, `apk.tag`, `apk.assetPattern`, `apk.packageName` | The release asset to install. `tag`: `latest`, `newest` (pre-releases too) or a fixed tag. `apk.directUrl` for non-GitHub APKs, `apk.extraAssets` for files needed next to the game (e.g. a patch). |
+| `apk.touchSignerSha256` | For a standalone port with the shared touch provider. Pin the signing certificate to enable layout sync with this package. |
+| `godot.gamepad` | Enable the [shared controller in a Godot game](tools/godot-runner/README.md) that supports gamepads. Leave it out for pointer-only games. |
 | `steam.os`, `steam.osArch`, `steam.branches`, `steam.depots` | Which depots to download (first existing branch wins); `depots` names exact depot ids. |
 | `data.mode` | `shared` (copy to `Internal storage/<target>`, which the port searches), `stage` (copy there, pick it in the port), `saf` (you pick the port's folder), `source` (console dump used in place), `unity` (Unity runner), `none` (the launcher downloads the game itself). |
 | `launch` | `activity`, `gamePath`, `touch`: start a runner with the game's path in the `porthub_game_path` extra, and on-screen buttons in `porthub_touch`. |

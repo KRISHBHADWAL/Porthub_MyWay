@@ -89,6 +89,9 @@ internal fun TouchSetting(recipe: Recipe, installed: Boolean, status: Result<Por
     when {
         !installed -> Text("Set the game up first. Its touch controls can be changed here after that.", color = PanelColors.subtle)
         status == null || (ready && kept == null) -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        !ready && recipe.bridgePackage == null -> {
+            Text("This app hasn't connected to the shared controls. Check for a port update under Installers, then reopen this page. You can still use the game's own controls.", color = PanelColors.subtle)
+        }
         !ready -> {
             Text("This game was set up before it had touch controls. Set it up again to use them; your saves stay.", color = PanelColors.subtle)
             PanelButton("Set up again", onSetUp, primary = true)
@@ -101,6 +104,8 @@ internal fun TouchSetting(recipe: Recipe, installed: Boolean, status: Result<Por
                     if (custom) "This game has its own touch layout." else "This game uses the shared layout from Settings > Controller & touch. Changing it here gives this game its own.",
                     style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle,
                 )
+                if (recipe.bridgePackage == null)
+                    Text("If the port offers several touch modes, choose PortHub in its launcher to use this layout.", color = PanelColors.subtle)
                 key(settings) {
                     TouchEditor(settings) { changed ->
                         val error = s.actions.saveGameTouch(recipe, changed)
