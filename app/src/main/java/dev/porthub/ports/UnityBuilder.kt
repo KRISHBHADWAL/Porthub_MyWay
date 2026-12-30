@@ -119,6 +119,7 @@ class UnityBuilder(
             val env = buildMap {
                 put("PATCH_STREAMING", streaming.path)
                 put("PATCH_PERSISTENT", saves.path)
+                if (spec.relativeSaves) put("PATCH_RELATIVE_SAVES", saves.path)
                 if (spec.akplayer) put("PATCH_AKPLAYER", assetFile("PortHub.AkPlayer.dll").path)
                 if (spec.androidInput) put("PATCH_ANDROID_INPUT", assetFile("PortHub.AndroidInput.dll").path)
                 if (spec.replace.isNotEmpty()) put("PATCH_REPLACE", spec.replace.joinToString(",") { assetFile(it).path })
