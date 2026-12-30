@@ -547,7 +547,20 @@ static partial class Gles3
         List<byte[]> e4 = new();
         public string Name => (string)Dct(t["m_ParsedForm"])["m_Name"]!;
 
-        static List<D> Sub3(D prog) { var l = Lst(prog["m_PlayerSubPrograms"]); return l.Count > 0 ? Lst(l[3]).Select(Dct).ToList() : new(); }
+        // Prefer the shared programs (slot 3). Some builds compile only per-tier
+        // programs. Choose the lowest matching tier for the shared GLES3 output,
+        // keeping both stages and their parameter indices in the same slot.
+        static int SourceTier(D vertex, D fragment)
+        {
+            var vs = Lst(vertex["m_PlayerSubPrograms"]);
+            var ps = Lst(fragment["m_PlayerSubPrograms"]);
+            if (vs.Count < 4 || ps.Count < 4) return -1;
+            foreach (int tier in new[] { 3, 0, 1, 2 })
+                if (Lst(vs[tier]).Any(s => VS_TYPES.Contains(I(Dct(s)["m_GpuProgramType"]))) &&
+                    Lst(ps[tier]).Any(s => PS_TYPES.Contains(I(Dct(s)["m_GpuProgramType"]))))
+                    return tier;
+            return -1;
+        }
 
         public bool Plan(List<string> jobs)
         {
@@ -562,7 +575,10 @@ static partial class Gles3
                     if (new[] { "progGeometry", "progHull", "progDomain" }.Any(k =>
                         { var l = Lst(Dct(p[k])["m_PlayerSubPrograms"]); return l.Count > 0 && l.Any(x => Lst(x).Count > 0); }))
                         continue;
-                    var vsub = Sub3(pv); var psub = Sub3(pfr);
+                    int tier = SourceTier(pv, pfr);
+                    if (tier < 0) continue;
+                    var vsub = Lst(Lst(pv["m_PlayerSubPrograms"])[tier]).Select(Dct);
+                    var psub = Lst(Lst(pfr["m_PlayerSubPrograms"])[tier]).Select(Dct);
                     var vlist = vsub.Select((s, i) => (i, s)).Where(x => VS_TYPES.Contains(I(x.s["m_GpuProgramType"]))).ToList();
                     var plist = psub.Select((s, i) => (i, s)).Where(x => PS_TYPES.Contains(I(x.s["m_GpuProgramType"]))).ToList();
                     if (vlist.Count == 0 || plist.Count == 0) continue;
@@ -573,8 +589,8 @@ static partial class Gles3
                     foreach (var s in psVars) AddState(Kw(s["m_KeywordIndices"]));
                     if (vsVars.Count * psVars.Count <= MAX_PAIRS)
                         foreach (var a in vsVars) foreach (var b in psVars) AddState(Kw(a["m_KeywordIndices"]).Concat(Kw(b["m_KeywordIndices"])));
-                    var vpbi = Lst(Lst(pv["m_ParameterBlobIndices"])[3]).Select(x => Convert.ToInt64(x)).ToList();
-                    var ppbi = Lst(Lst(pfr["m_ParameterBlobIndices"])[3]).Select(x => Convert.ToInt64(x)).ToList();
+                    var vpbi = Lst(Lst(pv["m_ParameterBlobIndices"])[tier]).Select(x => Convert.ToInt64(x)).ToList();
+                    var ppbi = Lst(Lst(pfr["m_ParameterBlobIndices"])[tier]).Select(x => Convert.ToInt64(x)).ToList();
                     var vidx = vlist.ToDictionary(x => x.s, x => x.i, ReferenceEqualityComparer.Instance);
                     var pidx = plist.ToDictionary(x => x.s, x => x.i, ReferenceEqualityComparer.Instance);
                     var combos = new List<Combo>(); var seen = new HashSet<string>();
