@@ -1188,4 +1188,4 @@ Mali-G68, Android 13, by touch. Boneraiser Minions, Gravity Circuit, Rakuen, Ove
 - No game uses the driver until the player chooses it. With one installed, the button looks for a newer version, and the old one stays until it's removed.
 - A chip the project doesn't name gets a warning. So do the 950 and 960, where ray tracing can hang the device. Below Android 14 PortHub says what the driver needs.
 - A game's Graphics settings mention the driver while none from this project is installed.
-- **Checked on the Retroid** with a throwaway build that took its chip for an Xclipse and one of our own release files for the driver: lookup, download, checksum and refusing the file. **Not checked:** the real driver, or anything on an Exynos phone.
+- **Checked on the Retroid** with a throwaway build that took its chip for an Xclipse and one of our own release files for the driver: lookup, download, checksum and refusing the file. The real package (v1.9.5) matches its checksum, PortHub's package reader takes it, and it needs only system libraries that Turnip needs too, which loads on the Retroid. **Not checked:** the driver running, which takes an Exynos phone.
