@@ -1613,7 +1613,7 @@ class Actions(private val ctx: Context) {
         val size: (Long, Long) -> Unit = { total, missing ->
             val later = if (fits) null else laterSpace(game, recipe)
             val place = later?.let { (total - it.first).coerceAtLeast(0) } ?: 0
-            s.work.space.claim(key, game.name, dir, missing, if (recipe.unity != null) dev.porthub.work.Space.toInstall(place) else place, later?.second)
+            s.work.space.claim(key, game.name, dir, missing, if (recipe.unity != null && recipe.unity.il2cpp == null) dev.porthub.work.Space.toInstall(place) else place, later?.second)
         }
         val request = requestFor(recipe, game)
         ownFolder(recipe, game)?.let { return copyOwnFiles(game, recipe, request, it, dir, key, progress) }

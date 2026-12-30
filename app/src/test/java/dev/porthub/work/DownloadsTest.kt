@@ -193,7 +193,6 @@ class DownloadsTest {
     @Test fun `installing a built app takes a copy of it`() {
         val mb = 1L shl 20
         assertEquals((400 + 400 + 256) * mb, Space.toInstall(400 * mb))
-        assertEquals("most of a big game stays outside its app", (5000 + 512 + 256) * mb, Space.toInstall(5000 * mb))
         assertEquals(0, Space.toInstall(0))
     }
 
