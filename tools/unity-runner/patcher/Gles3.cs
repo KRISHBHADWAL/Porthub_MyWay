@@ -642,6 +642,8 @@ static partial class Gles3
             var pf = Dct(t["m_ParsedForm"]);
             var kwnames = Lst(pf["m_KeywordNames"]).Select(x => (string)x!).ToList();
             var name = (string)pf["m_Name"]!;
+            var video = name == "Hidden/VideoDecode" && Environment.GetEnvironmentVariable("PATCH_ANDROID_VIDEO") == "1";
+            var convertedVideo = new HashSet<string>();
             var entries = new List<byte[]>(); var paramIx = new Dictionary<string, int>();
             int failed = 0, made = 0;
             var subLayout = TypeTree.Element(TypeTree.Element(Find(layout, "m_PlayerSubPrograms")));
@@ -651,11 +653,13 @@ static partial class Gles3
             {
                 D pv = Dct(p["progVertex"]), pfr = Dct(p["progFragment"]);
                 var subs = new List<(D sub, int pix)>();
+                var external = video ? VideoPass((string)Dct(p["m_State"])["m_Name"]!) : null;
                 foreach (var c in combos)
                 {
                     var pre = pairs[c.Key];
                     if (!File.Exists(pre + ".glsl")) { failed++; continue; }
                     var glsl = File.ReadAllBytes(pre + ".glsl");
+                    if (external != null) glsl = ExternalVideo(glsl);
                     if (FlipY.IsMatch(name)) glsl = FlipYFix(glsl);
                     glsl = FixShadowCaster(glsl);
                     glsl = MatchInterpolation(glsl);
@@ -683,6 +687,11 @@ static partial class Gles3
                 foreach (var (sub, pix) in subs) { vSubs.Add(sub); vPbi.Add((uint)pix); }
                 if (subs.Count > 0)
                 {
+                    if (external != null)
+                    {
+                        Dct(p["m_State"])["m_Name"] = external;
+                        convertedVideo.Add(external);
+                    }
                     // The program's common parameters are merged into every subprogram, GLES3 ones included, and hold
                     // D3D11 constant buffers, which make the player reject the GLES3 parameters. Unity's own
                     // multi-platform shaders keep them empty. Clearing them leaves the D3D11 programs incomplete,
@@ -700,6 +709,11 @@ static partial class Gles3
                         if (hashLayout is JsonElement hl) Lst(p["m_EditorDataHash"]).Add(TypeTree.Default(hl));
                     }
                 }
+            }
+            if (video)
+            {
+                if (convertedVideo.Count != 2) throw new InvalidDataException("The game is missing the expected Unity video passes.");
+                pf["m_Name"] = "Hidden/VideoDecodeAndroid";
             }
             if (made == 0) return (0, failed);
             var segs = PackEntries(entries);
