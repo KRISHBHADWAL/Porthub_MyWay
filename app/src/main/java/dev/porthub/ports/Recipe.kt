@@ -533,6 +533,8 @@ data class UnitySpec(
     val unityArgs: String = "",
     /** Gamepads for desktop builds of the Input System package (PortHub.AndroidInput, tools/unity-runner/androidinput). */
     val androidInput: Boolean = false,
+    /** Adapt the built-in desktop video decoder to Android external textures when converting GLES3 shaders. */
+    val androidVideo: Boolean = false,
     /** PortHub's own assemblies (app assets unity/<name>) that replace the game's of the same name (patcher PATCH_REPLACE). */
     val replace: List<String> = emptyList(),
     /**
