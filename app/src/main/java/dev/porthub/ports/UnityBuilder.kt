@@ -117,6 +117,7 @@ class UnityBuilder(
             // The player's settings that this game was patched to follow (BridgeProvider.SETTINGS).
             val settings = sortedSetOf<String>()
             val env = buildMap {
+                if (spec.plainImageEffects.isNotEmpty()) put("PATCH_PLAIN_IMAGES", spec.plainImageEffects.joinToString(","))
                 put("PATCH_STREAMING", streaming.path)
                 put("PATCH_PERSISTENT", saves.path)
                 if (spec.akplayer) put("PATCH_AKPLAYER", assetFile("PortHub.AkPlayer.dll").path)

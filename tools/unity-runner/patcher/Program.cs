@@ -119,6 +119,35 @@ if (mode == "patch")
         try { a = Tokens.Fix(AssemblyDefinition.ReadAssembly(f, rp)); } catch { continue; }
         var mod = a.MainModule;
         int stubbed = 0, cmdFixed = 0;
+        foreach (var effect in (Environment.GetEnvironmentVariable("PATCH_PLAIN_IMAGES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (mod.GetType(effect) is not { } type) continue;
+            // Keep the canvas image, its sprite and tint. Avoid modifying the vertex
+            // stream and use the standard UI shader for this component only.
+            var mesh = type.Methods.Single(m => m.Name == "ModifyMesh" && m.HasBody && !m.IsStatic &&
+                m.ReturnType.MetadataType == MetadataType.Void && m.Parameters.Count == 1 &&
+                m.Parameters[0].ParameterType.FullName == "UnityEngine.UI.VertexHelper");
+            var awake = type.Methods.Single(m => m.Name == "Awake" && !m.IsStatic && m.HasBody && m.Parameters.Count == 0);
+            var image = mesh.Body.Instructions.Select(i => i.Operand).OfType<GenericInstanceMethod>().First(m =>
+                m.Name == "GetComponent" && m.DeclaringType.FullName == "UnityEngine.Component" && m.Parameters.Count == 0 &&
+                m.GenericArguments.Single().FullName == "UnityEngine.UI.Image");
+            var graphic = image.GenericArguments[0].Resolve().Module.GetType("UnityEngine.UI.Graphic");
+            var setter = mod.ImportReference(graphic.Properties.Single(p => p.Name == "material").SetMethod);
+            var init = awake.Body.GetILProcessor();
+            var first = awake.Body.Instructions[0];
+            init.InsertBefore(first, init.Create(OpCodes.Ldarg_0));
+            init.InsertBefore(first, init.Create(OpCodes.Call, image));
+            init.InsertBefore(first, init.Create(OpCodes.Dup));
+            var clear = init.Create(OpCodes.Ldnull);
+            init.InsertBefore(first, init.Create(OpCodes.Brtrue, clear));
+            init.InsertBefore(first, init.Create(OpCodes.Pop));
+            init.InsertBefore(first, init.Create(OpCodes.Br, first));
+            init.InsertBefore(first, clear);
+            init.InsertBefore(first, init.Create(OpCodes.Callvirt, setter));
+            mesh.Body = new Mono.Cecil.Cil.MethodBody(mesh);
+            mesh.Body.GetILProcessor().Emit(OpCodes.Ret);
+            cmdFixed++;
+        }
         foreach (var t in mod.GetTypes())
             foreach (var m in t.Methods)
             {
