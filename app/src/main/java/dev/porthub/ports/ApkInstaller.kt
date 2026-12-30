@@ -222,8 +222,11 @@ class ApkInstaller(private val context: Context, private val http: OkHttpClient)
 
     fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
-    /** Starts a PackageInstaller session. [onCopy]: how much of the app Android has; [onAsk]: next, Android asks the player. */
-    suspend fun install(apk: File, onCopy: (Float) -> Unit = {}, onAsk: () -> Unit = {}): String = withContext(Dispatchers.IO) {
+    /**
+     * Starts a PackageInstaller session. [onCopy]: how much of the app Android has; [onAsk]: next, Android asks the player.
+     * [spare]: PortHub can build [apk] again, so it goes once Android has its copy if the install wouldn't fit otherwise.
+     */
+    suspend fun install(apk: File, onCopy: (Float) -> Unit = {}, onAsk: () -> Unit = {}, spare: Boolean = false): String = withContext(Dispatchers.IO) {
         val archive = context.packageManager.getPackageArchiveInfo(apk.absolutePath, 0)
             ?: error("Not a valid APK: ${apk.name}")
         val minSdk = archive.applicationInfo?.minSdkVersion ?: 1
@@ -273,6 +276,7 @@ class ApkInstaller(private val context: Context, private val http: OkHttpClient)
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                 val pi = PendingIntent.getBroadcast(context, sessionId, intent, flags)
+                if (spare && !dev.porthub.work.Space.installFits(apk.length(), context.dataDir.usableSpace)) apk.delete()
                 onAsk()
                 session.commit(pi.intentSender)
             }

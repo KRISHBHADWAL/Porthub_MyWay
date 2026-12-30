@@ -63,6 +63,9 @@ class Space(
          */
         fun toInstall(bytes: Long): Long = if (bytes <= 0) 0 else bytes * 2 + (256L shl 20)
 
+        /** Android has its copy of an app of [bytes]. To install it, it wants as much again free, and some 500 MB besides. */
+        fun installFits(bytes: Long, free: Long): Boolean = free >= bytes + (768L shl 20)
+
         fun size(bytes: Long): String = bytes.coerceAtLeast(0).let {
             if (it >= 1L shl 30) "%.1f GB".format(java.util.Locale.US, it / (1L shl 30).toDouble()) else "${it shr 20} MB"
         }
