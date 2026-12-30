@@ -28,7 +28,9 @@ switch (mode)
 var src = args[1];
 var resolver = new TokenResolver();
 resolver.AddSearchDirectory(src);
-var rp = new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Immediate };
+// Reading security attributes eagerly can ask for the assembly's public key token
+// inside ReadAssembly, before Tokens.Fix can supply it on Android.
+var rp = new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred };
 var skip = new[] { "mscorlib", "System", "Mono.", "UnityEngine", "Boo.", "UnityScript" };
 
 if (mode == "survey")
