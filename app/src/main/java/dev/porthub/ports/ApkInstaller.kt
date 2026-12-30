@@ -38,6 +38,8 @@ data class ResolvedApk(
     val url: String, val fileName: String, val version: String,
     /** The file's SHA-256 as GitHub lists it; null when the source doesn't give one. */
     val sha256: String? = null,
+    /** Its size; 0 when the source doesn't give one. */
+    val bytes: Long = 0,
 )
 
 /** [signers] are the SHA-256s of the certificates it's signed with. */
@@ -91,7 +93,23 @@ class ApkInstaller(private val context: Context, private val http: OkHttpClient)
             candidates[latestFix(candidates.map { it.name }, index)]
         }
         return ResolvedApk(asset.browser_download_url, asset.name, release.tag_name,
-            asset.digest?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase())
+            asset.digest?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase(), asset.size)
+    }
+
+    /** The graphics driver in [source]'s newest full release. */
+    suspend fun resolveDriver(source: dev.porthub.device.DriverSource): ResolvedApk = withContext(Dispatchers.IO) {
+        pick(fetchRelease(ApkSource(repo = source.repo, tag = "latest")), source.asset, source.repo, extra = true)
+            .also { checkNotNull(it.sha256) { "GitHub gives no checksum for ${it.fileName}, so PortHub didn't take it." } }
+    }
+
+    /** Downloads [driver] and hands the file, checked against GitHub's checksum, to [use]. It's deleted afterwards. */
+    suspend fun <T> withDriver(driver: ResolvedApk, onProgress: (Float?) -> Unit, use: suspend (File) -> T): T {
+        val dir = File(context.cacheDir, "driver-download")
+        try {
+            return use(download(driver, dir, unpack = false, onProgress = onProgress))
+        } finally {
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { dir.deleteRecursively() }
+        }
     }
 
     suspend fun resolve(src: ApkSource): ResolvedApk = withContext(Dispatchers.IO) {
@@ -111,6 +129,8 @@ class ApkInstaller(private val context: Context, private val http: OkHttpClient)
     suspend fun download(
         apk: ResolvedApk,
         destDir: File = File(context.workFiles, "apks"),
+        /** Take the APK out of a zip. */
+        unpack: Boolean = true,
         onProgress: (Float?) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         val dir = destDir.apply { mkdirs() }
@@ -134,7 +154,7 @@ class ApkInstaller(private val context: Context, private val http: OkHttpClient)
         out.delete()
         check(tmp.renameTo(out)) { "Could not save ${out.name}. Check available storage." }
         onProgress(1f)
-        if (out.name.endsWith(".zip", ignoreCase = true)) unzipApk(out) else out
+        if (unpack && out.name.endsWith(".zip", ignoreCase = true)) unzipApk(out) else out
     }
 
     private fun downloadWhole(apk: ResolvedApk, tmp: File, onProgress: (Float?) -> Unit) {
