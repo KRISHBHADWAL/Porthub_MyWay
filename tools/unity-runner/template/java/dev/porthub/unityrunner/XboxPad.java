@@ -1,5 +1,7 @@
 package dev.porthub.unityrunner;
 
+import android.app.Activity;
+import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -10,6 +12,10 @@ final class XboxPad {
     private static native void update(int buttons, int left, int right, int lx, int ly, int rx, int ry);
     private int buttons, hat, lx, ly, rx, ry, left, right;
     private boolean l2, r2;
+    private final Activity activity;
+    private int navigation;
+
+    XboxPad(Activity activity) { this.activity = activity; }
 
     void clear() {
         buttons = hat = lx = ly = rx = ry = left = right = 0;
@@ -19,6 +25,30 @@ final class XboxPad {
 
     private void send() {
         update(buttons | hat, l2 ? 255 : left, r2 ? 255 : right, lx, ly, rx, ry);
+        // Monster Train reads actions through XInput but navigates through Unity's
+        // Horizontal and Vertical axes. Supply their arrow bindings on transitions.
+        int dirs = (buttons | hat) & 15;
+        if (dirs == 0) {
+            if (Math.abs(lx) > Math.abs(ly)) dirs = lx < -16384 ? 4 : lx > 16384 ? 8 : 0;
+            else dirs = ly < -16384 ? 2 : ly > 16384 ? 1 : 0;
+        }
+        if (dirs == navigation) return;
+        int old = navigation;
+        navigation = dirs;
+        arrows(old & ~dirs, KeyEvent.ACTION_UP);
+        arrows(dirs & ~old, KeyEvent.ACTION_DOWN);
+    }
+
+    private static final int[] ARROWS = { KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT };
+
+    private void arrows(int bits, int action) {
+        long time = SystemClock.uptimeMillis();
+        for (int i = 0; i < ARROWS.length; i++) {
+            if ((bits & (1 << i)) == 0) continue;
+            activity.dispatchKeyEvent(new KeyEvent(time, time, action, ARROWS[i], 0, 0,
+                -1, 0, 0, InputDevice.SOURCE_KEYBOARD));
+        }
     }
 
     boolean key(KeyEvent event) {
