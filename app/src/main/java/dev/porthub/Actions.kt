@@ -2388,11 +2388,14 @@ class Actions(private val ctx: Context) {
             }
         }
         s.files.delete(game)
-        // A setup that only got as far as the download has nothing left to carry on with.
+        // Unity enters BUILD while still downloading its player. Keep any copied files and waiting APK resumable.
         for (r in recipes) {
             if (s.jobs.isRunning(setupKey(r))) continue
             val record = s.journal[r.id]
-            if (record?.nothingWithoutDownload == true && s.installer.signer(s.installer.knownPackage(r)) == null) s.journal.forget(r.id)
+            val emptyBuild = r.unity != null && record?.stoppedDuringBuild == true && copied(game, listOf(r)).files.isEmpty()
+            if ((record?.nothingWithoutDownload == true || emptyBuild) && s.installer.signer(s.installer.knownPackage(r)) == null) {
+                s.journal.forget(r.id)
+            }
             if (s.journal[r.id] == null) s.jobs.clear(setupKey(r))
         }
     }
