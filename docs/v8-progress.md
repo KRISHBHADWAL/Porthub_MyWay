@@ -1137,7 +1137,7 @@ Compared with the code, not yet started. The order of the plan (port checks, the
 - Everything on `main` since 0.5.3: the UX bundle (PepePondo/PortHub#121 and PepePondo/PortHub#126), santigt11's downloads, touch layout, Hades and driver work, driver recovery for the Windows and macOS runners, ES-DE export, and the setup fixes from PepePondo/PortHub#35.
 - Added as unverified: The Forest, Resident Evil 2 and Resident Evil 7. Nobody here has set them up yet.
 - Still without a full Set up of our own: System Shock and Singularity (GOG), Prison Architect (Steam).
-- Solar 2 stays out until launcher build 21 is published.
+- Solar 2 is in, now that launcher build 21 is published.
 
 ### What the graphics driver can do (2026-12-30, branch claude/device-check, not released)
 
@@ -1171,3 +1171,12 @@ Mali-G68, Android 13, by touch. Boneraiser Minions, Gravity Circuit, Rakuen, Ove
 - **Retroid Pocket 5:** all four games look the same and run at 60 fps with the new runners, normally and with everything imitated as missing.
 - **Slow:** Hades plays a run at about 15 fps on the Mali-G68 at 1080p and 720p, 18 at 540p. Its threads wait for the graphics chip, and the cost hardly follows the resolution. Not solved.
 - **Exynos:** PortHub points players with an Xclipse chip to JimVulkan's RADV for Xclipse (MIT, AdrenoTools package) when they add a driver. Not tried: nobody here has such a phone.
+
+### Players and new ports for 0.6.0 (2026-12-30)
+
+- **Launcher build 21, LÖVE player build 5, GameMaker player build 7 and RPG Maker player build 5** are published and were checked on the Retroid Pocket 5 as published: Axiom Verge, Cobalt Core, Gravity Circuit, the five GameMaker test games and Rakuen. Solar 2 (whole game, with a save) and Terraria were checked on a test build of the same launcher source.
+- **Switching games:** with one game open, Android used to bring that game back whichever one was started. The launcher and the LÖVE player now close it first, and bring the same game back as it was.
+- **LÖVE** can't start twice in one process, so starting a game again after quitting it failed. The process now ends with the game.
+- **GameMaker:** wide games start sideways on a device held upright. The fork's workflow merges the original project only when asked, so a release holds only what was tested.
+- **Added, unverified:** Dishonored, Furi, Kenshi and Rune Factory 3 Special. Their pages were opened on the Retroid; no full Set up was done, for lack of room there.
+- `tools/update_credits.py` lost the donation links of projects we forked. It now follows our forks to their originals.
