@@ -177,7 +177,8 @@ class UnityBuilder(
             val data = if (zips.isEmpty()) "" else "data=" + zips.joinToString("|") { it.path } + "\n"
             val pad = if (spec.noPadFallbackKeys) "padFallback=off\n" else ""
             val envLine = if (spec.env.isNotEmpty()) "env=${spec.env.joinToString(";")}\n" else ""
-            assemble(unsigned, recipe, spec, assets, dex, icon, "saves=${saves.path}\nargs=${spec.unityArgs}\nsettings=${settings.joinToString(",")}\n$data$pad$envLine${prefsLine(spec)}", engine)
+            val steam = steamProperty(recipe, fromSteam)
+            assemble(unsigned, recipe, spec, assets, dex, icon, "saves=${saves.path}\nargs=${spec.unityArgs}\nsettings=${settings.joinToString(",")}\n$steam$data$pad$envLine${prefsLine(spec)}", engine)
             progress(null, "Signing the game's app")
             val signed = File(context.workFiles, "unitybuild/${recipe.id}.apk")
             sign(unsigned, signed)
@@ -263,7 +264,7 @@ class UnityBuilder(
                 val props = "saves=${saves.path}\nargs=${spec.unityArgs}\nil2cppRoot=${gameDir.path}\n$env" +
                     (if (fmodLibs.isNotEmpty()) "fmod=on\n" else "") + (if (il.hatDpad) "hatDpad=on\n" else "") +
                     (if (spec.noPadFallbackKeys) "padFallback=off\n" else "") + prefsLine(spec) +
-                    recipe.steamCheck?.takeIf { fromSteam }?.let { "steamApp=$it\n" }.orEmpty()
+                    steamProperty(recipe, fromSteam)
                 val unsigned = File(work, "unsigned.apk")
                 assemble(unsigned, recipe, spec, assets, dex, icon, props, engine)
                 progress(null, "Signing the game's app")
@@ -749,6 +750,15 @@ class UnityBuilder(
         /** The template APK's placeholder package name and title (tools/unity-runner/template). */
         const val TEMPLATE_PACKAGE = "dev.porthub.unity.template"
         const val TEMPLATE_TITLE = "PortHub game title placeholder"
+
+        /** Both Unity players check this property in GameActivity before starting the engine. */
+        internal fun steamProperty(recipe: Recipe, fromSteam: Boolean): String {
+            if (!fromSteam) return ""
+            val unity = recipe.unity ?: return ""
+            if (!unity.needsSteam && unity.il2cpp?.needsSteam != true) return ""
+            val app = requireNotNull(recipe.steamCheck?.takeIf { it > 0 }) { "Steam confirmation needs a Steam app ID" }
+            return "steamApp=$app\n"
+        }
 
         /**
          * The room it takes to put [total] bytes of game data in its zips. Each file goes as soon as it's in, so on the
