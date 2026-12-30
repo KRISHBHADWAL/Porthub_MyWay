@@ -171,6 +171,16 @@ static partial class Gles3
     public static JsonElement? StrippedLayout(UnityFile uf, string cls)
     {
         var name = uf.UnityVersion.StartsWith("2019.4") ? "layouts-2019.4.json" : uf.UnityVersion.StartsWith("2020.") ? "layouts-2020.3.json" : uf.UnityVersion.StartsWith("2021.") ? "layouts-2021.3.json" : uf.UnityVersion.StartsWith("2022.") ? "layouts-2022.3.json" : uf.UnityVersion.StartsWith("2023.") ? "layouts-2023.2.json" : null;
+        // Unity 2022.3.52 added a string before the graphics API list. Only BuildSettings changed here.
+        // A stripped version like 2022.3f1 carries no patch number, so keep its existing layout.
+        const string prefix = "2022.3.";
+        if (cls == "BuildSettings" && uf.UnityVersion.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            var rest = uf.UnityVersion.AsSpan(prefix.Length);
+            int n = 0;
+            while (n < rest.Length && char.IsAsciiDigit(rest[n])) n++;
+            if (int.TryParse(rest[..n], out var patch) && patch >= 52) name = "layouts-2022.3.52.json";
+        }
         if (name == null) throw new Exception($"no type layouts for Unity {uf.UnityVersion}");
         if (!layoutDocs.TryGetValue(name, out var doc)) layoutDocs[name] = doc = JsonDocument.Parse(Prep.LayoutsText(name));
         return doc.RootElement.TryGetProperty(cls, out var e) ? e : null;
