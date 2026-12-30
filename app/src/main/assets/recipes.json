@@ -6719,6 +6719,7 @@
       "config": {
         "files": [
           "PortHub/Monster Train/Saves/preferences.json",
+          "PortHub/Monster Train/Saves/sync/preferences.json",
           "PortHub/Monster Train/Saves/production_save/preferences-local.json"
         ]
       },
