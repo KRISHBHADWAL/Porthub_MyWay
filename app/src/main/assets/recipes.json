@@ -5798,6 +5798,11 @@
         "cloud": "%WinAppDataLocalLow%WinterSpring Games/Card Survival - Tropical Island/",
         "target": "PortHub/Card Survival Tropical Island/Saves"
       },
+      "config": {
+        "files": [
+          "PortHub/Card Survival Tropical Island/Saves/Options.json"
+        ]
+      },
       "unity": {
         "player": {
           "version": "2022.3.62f2",
