@@ -133,8 +133,10 @@ data class Recipe(
     val bridgePackage: String? get() = unity?.packageName ?: desktop?.packageName ?: godot?.packageName
         ?: apk.packageName.takeIf { hadesAudio != null }
 
-    /** The game's number on Steam, when it only runs once Steam has confirmed that the player has it ([GodotSpec.needsSteam], [Il2cppSpec.needsSteam], [LaunchSpec.needsSteam]). */
-    val steamCheck: Int? get() = steamAppIds.firstOrNull()?.takeIf { godot?.needsSteam == true || unity?.il2cpp?.needsSteam == true || launch?.needsSteam == true }
+    /** The game's number on Steam, when it only runs once Steam has confirmed that the player has it. */
+    val steamCheck: Int? get() = steamAppIds.firstOrNull()?.takeIf {
+        godot?.needsSteam == true || unity?.needsSteam == true || unity?.il2cpp?.needsSteam == true || launch?.needsSteam == true
+    }
 
     /** PortHub can reach the port's saves. Hades hands them over itself (HadesSaves), so it has no [saves] folder. */
     val syncsSaves: Boolean get() = saves != null || hadesAudio != null
@@ -506,6 +508,8 @@ data class UnitySpec(
     val dataDir: String,
     /** Package of the game's APK; one per game. */
     val packageName: String,
+    /** Require Steam's answer before starting the Mono player for a Steam copy, including local imports. */
+    val needsSteam: Boolean = false,
     /** Desktop-only native libraries whose calls become stubs (patcher argument). */
     val stubLibs: List<String> = emptyList(),
     /** Route Wwise calls to PortHub's own sound player. */
