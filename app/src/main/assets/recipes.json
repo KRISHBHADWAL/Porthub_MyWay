@@ -5956,6 +5956,85 @@
       "notes": "Runs the Windows version on Unity's own Android player: the game's code (GameAssembly.dll) runs translated by PortHub's IL2CPP loader (Box64 inside), its Direct3D shaders are converted to OpenGL ES. PortHub builds the game's app on this device: the first time it downloads Unity's Android player (about 700 MB). Converting the shaders takes a few minutes. Allow storage access when the game asks. Steam is switched off: no achievements; saves go under your SteamID as on PC, and the cloud button copies your Steam Cloud save to the device (download only)."
     },
     {
+      "id": "card-survival-unity",
+      "experimental": true,
+      "name": "Card Survival: Tropical Island (PortHub Unity runner)",
+      "game": "Card Survival: Tropical Island",
+      "steamAppIds": [
+        1694420
+      ],
+      "steam": {
+        "os": "windows",
+        "branches": [
+          "public"
+        ]
+      },
+      "androidApp": "com.winterspringgames.survivaljourney",
+      "apk": {
+        "packageName": "dev.porthub.cardsurvival"
+      },
+      "data": {
+        "mode": "unity"
+      },
+      "saves": {
+        "cloud": "%WinAppDataLocalLow%WinterSpring Games/Card Survival - Tropical Island/",
+        "target": "PortHub/Card Survival Tropical Island/Saves"
+      },
+      "config": {
+        "files": [
+          "PortHub/Card Survival Tropical Island/Saves/Options.json"
+        ]
+      },
+      "unity": {
+        "player": {
+          "version": "2022.3.62f2",
+          "url": "https://download.unity3d.com/download_unity/7670c08855a9/MacEditorTargetInstaller/UnitySetup-Android-Support-for-Editor-2022.3.62f2.pkg",
+          "sha256": "f51e939720664aa13c7be50571babc4c3523cb4a13887e219be9c964e7f42bd0",
+          "size": 677451775,
+          "libs": [
+            "Variations/mono/Release/Libs/armeabi-v7a/libmain.so",
+            "Variations/mono/Release/Libs/armeabi-v7a/libunity.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libmonobdwgc-2.0.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libmono-native.so",
+            "Variations/mono/Release/MonoLibs/armeabi-v7a/libMonoPosixHelper.so"
+          ],
+          "patchLibunity": false,
+          "alsoKeep": [
+            "Variations/il2cpp/Release/Libs/arm64-v8a/libmain.so",
+            "Variations/il2cpp/Release/Libs/arm64-v8a/libunity.so",
+            "Variations/il2cpp/Release/Classes/classes.jar"
+          ]
+        },
+        "dataDir": "Card Survival - Tropical Island_Data",
+        "frameRate": 60,
+        "packageName": "dev.porthub.cardsurvival",
+        "stubLibs": [
+          "steam_api64",
+          "sdkencryptedappticket64",
+          "user32"
+        ],
+        "settings": [
+          "BuildSettings.m_GraphicsAPIs=11",
+          "BuildSettings.enableDynamicBatching=false"
+        ],
+        "classLibs": {
+          "version": "2022.3.62f2",
+          "url": "https://download.unity3d.com/download_unity/7670c08855a9/LinuxEditorInstaller/Unity-2022.3.62f2.tar.xz",
+          "folder": "Editor/Data/MonoBleedingEdge/lib/mono/unityjit-linux/",
+          "digest": "468448e51a7a47e249fd14a9f0c4d30cef3fdbf8b0bc25487600395735a5e38b",
+          "download": 724238336
+        },
+        "gles3": [
+          "Resources/unity_builtin_extra",
+          "resources.assets",
+          "sharedassets*.assets"
+        ],
+        "unityArgs": "-force-gles30",
+        "androidInput": true
+      },
+      "notes": "Uses your Windows game files. The first setup downloads about 1.3 GB from Unity for the Android player and Mono libraries, then converts the graphics on your device. Steam achievements are unavailable. Cloud saves are download only."
+    },
+    {
       "id": "stacklands-unity",
       "verified": true,
       "name": "Stacklands (PortHub Unity runner)",
