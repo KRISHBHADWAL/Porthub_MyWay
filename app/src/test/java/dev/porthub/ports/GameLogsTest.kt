@@ -21,6 +21,12 @@ class GameLogsTest {
         put("crash_report.txt", 4_000_000); assertEquals("crash_report.txt", found()); put("log.txt", 5_000_000); assertEquals("log.txt", found())
     }
 
+    @Test fun androidsChatterIsLeftOut() {
+        val said = "12-31 16:47:37.834 I/Unity   (14082): Built from\n12-31 16:47:43.530 E/CCodec  (14082): it failed\n\tat a.b.C\n12-31 16:47:58.896 E/AndroidRuntime(14082): FATAL EXCEPTION: main"
+        val log = put("last-run.log", 1, "12-31 16:47:43.531 D/CCodec  (14082):   int32_t level = 0\n12-31 16:47:43.530 W/Codec2Client(14082): query -- param skipped\n$said\n12-31 16:47:43.539 D/CCodecBuffers(14082): }")
+        assertEquals(said, GameLogs.tail(log))
+    }
+
     @Test fun ourOwnComesFirst() {
         put("Saves/logs/godot.log", 9_000_000); put("last-run.log", 1_000_000); put("previous-run.log", 500_000)
         assertEquals("last-run.log", found()); assertEquals("previous-run.log", found(true))

@@ -1386,12 +1386,12 @@ class Actions(private val ctx: Context) {
                 part("device", "Device", s.device.report()),
                 part("state", "Settings and state", state.joinToString("\n")),
                 part("log", "PortHub's log for this game", dev.porthub.diagnostics.Log.tail(200) { e ->
-                    // Also what went wrong in PortHub outside any job, such as a lost connection to Steam.
-                    e.work?.substringAfter(':')?.let { it == recipe.id || it == game.key } ?: (e.level != "I")
+                    // Only this game's own jobs. What's logged outside any job can be about another game, and which games a player has stays theirs.
+                    e.work?.substringAfter(':') in setOf(recipe.id, game.key)
                 }),
                 part("game", if (before) "The game's log from the run that crashed" else "The game's last log", log?.let {
                     // Which file and from when: an old one may not be about this problem.
-                    "${it.name}, written ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date(it.lastModified()))}\n" + dev.porthub.ports.logTail(it)
+                    "${it.name}, written ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date(it.lastModified()))}\n" + dev.porthub.ports.GameLogs.tail(it)
                 }),
             ), facts = facts(recipe.id, playRelease(recipe) ?: "not installed").let { f ->
                 val failed = record?.takeIf { it.error != null && it.status != dev.porthub.setup.SetupStatus.DONE }

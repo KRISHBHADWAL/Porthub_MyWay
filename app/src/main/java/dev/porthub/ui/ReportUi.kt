@@ -124,7 +124,7 @@ private fun Review(draft: ReportDraft, old: KeptReport?, close: () -> Unit) {
             ReportPage.SENT -> ReadContent(sent?.payload?.let(SentReport::readable).orEmpty(), "What goes to the server") { page = ReportPage.MAIN }
             ReportPage.SENDS -> ReadContent(json?.let { SentReport.readable(it) }.orEmpty(), "Everything that is sent") { page = ReportPage.SEND }
             ReportPage.SEND -> {
-                SendContent(draft.play, type, { type = it }, json, onRead = { page = ReportPage.SENDS }, onSend = {
+                SendContent(draft.play, draft.facts?.port == "porthub", type, { type = it }, json, onRead = { page = ReportPage.SENDS }, onSend = {
                     page = ReportPage.MAIN
                     val t = text
                     val now = json
@@ -265,11 +265,11 @@ private fun SendButtons(row: SendRow) {
 
 /** What sending means, and everything that would be sent. The button on this page is the player's consent, so a change to what it says needs a new [SentReport.CONSENT]. */
 @Composable
-internal fun SendContent(play: Boolean, type: ProblemType?, onType: (ProblemType) -> Unit, json: String?, onRead: () -> Unit, onSend: () -> Unit, onBack: () -> Unit) {
+internal fun SendContent(play: Boolean, porthub: Boolean, type: ProblemType?, onType: (ProblemType) -> Unit, json: String?, onRead: () -> Unit, onSend: () -> Unit, onBack: () -> Unit) {
     Text("Send this report?", style = MaterialTheme.typography.titleLarge)
     Text(
         if (play) "It helps other players. Once somebody has checked it, PortHub can show everyone your answers with the port's version, the device model and its graphics chip. Your note isn't shown."
-        else "It helps PortHub's maintainer find the problem. It can be copied into an issue on GitHub that only maintainers see. The logs and details you left switched on go with it, because without them most problems can't be found.",
+        else "It helps PortHub's maintainer find the problem. It can be copied into an issue on GitHub that only maintainers see. The logs and details you left switched on go with it, because without them most problems can't be found." + if (porthub) " PortHub's whole log names the games it worked on." else "",
     )
     Text("It goes to PortHub's report server at Cloudflare, which sees your network address, as every website does. PortHub's part keeps a scrambled form of it for a day, against floods of reports.")
     Text("The report is deleted after 30 days, and only counts stay. Until then you can delete it yourself: open it under About & diagnostics." + if (play) " Answers already shown to players stay, without the random id." else " It's then taken out of the issue too, but GitHub keeps the issue's earlier versions, which only maintainers can see.")
