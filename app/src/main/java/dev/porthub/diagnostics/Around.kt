@@ -20,7 +20,7 @@ object Around {
      */
     fun pad(vendor: Int, product: Int, has: BooleanArray, axes: List<String>): String =
         "%04x:%04x".format(vendor, product) + ", buttons: " + BUTTONS.filterIndexed { i, _ -> has.getOrElse(i) { false } }.joinToString(" ") { it.second }.ifEmpty { "none" } +
-            ", axes: " + axes.distinct().joinToString(" ").ifEmpty { "none" }
+            ", axes: " + axes.distinct().sorted().joinToString(" ").ifEmpty { "none" }
 
     /** Which touch buttons a game shows. A layout's name goes along only when it's one of PortHub's own. */
     fun touch(t: TouchSettings): String {

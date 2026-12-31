@@ -17,7 +17,7 @@ import org.junit.Test
 class AroundTest {
     @Test fun aControllerAndroidDoesNotKnowCanBeTold() {
         fun has(vararg keys: Int) = BooleanArray(Around.KEYS.size) { Around.KEYS[it] in keys }
-        assertEquals("054c:0ce6, buttons: A B, axes: X Y RX", Around.pad(0x54c, 0xce6, has(96, 97), listOf("X", "Y", "RX", "X")))
+        assertEquals("054c:0ce6, buttons: A B, axes: RX X Y", Around.pad(0x54c, 0xce6, has(96, 97), listOf("X", "Y", "RX", "X")))
         assertEquals("054c:0ce6, buttons: 1 16, axes: none", Around.pad(0x54c, 0xce6, has(188, 203), emptyList()))
     }
 

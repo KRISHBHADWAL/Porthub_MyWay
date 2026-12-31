@@ -22,8 +22,11 @@ internal object GameLogs {
         return if (before) others.getOrNull(1) ?: others.firstOrNull() else others.firstOrNull()
     }
 
-    /** What Android's own parts say about themselves while a game runs. A single video fills hundreds of lines with it, and the game's own words get pushed out. */
-    private val chatter = Regex("^\\S+ \\S+ (?:[VDI]/(?:CCodec\\w*|MediaCodec\\w*|ReflectedParamUpdater|BufferPoolAccessor[\\d.]*|SurfaceUtils|GraphicsEnvironment|NetworkSecurityConfig|ApplicationLoaders|Gralloc\\d)|W/Codec2Client) *\\(.*")
+    /**
+     * What Android's own parts say about themselves while a game runs. A single video fills hundreds of lines with it, and the game's own words get
+     * pushed out. The same goes for the Mac runner's list of plain properties it keeps for the game.
+     */
+    private val chatter = Regex("^\\S+ \\S+ (?:[VDI]/(?:CCodec\\w*|MediaCodec\\w*|ReflectedParamUpdater|BufferPoolAccessor[\\d.]*|SurfaceUtils|GraphicsEnvironment|NetworkSecurityConfig|ApplicationLoaders|Gralloc\\d)|W/Codec2Client) *\\(.*|^\\w+: objc: .* (?:stored|read) as property$")
 
     /** The end of [log] without that chatter. */
     fun tail(log: File): String = logTail(log).lineSequence().filterNot(chatter::matches).joinToString("\n")

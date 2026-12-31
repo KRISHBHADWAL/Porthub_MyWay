@@ -1364,7 +1364,7 @@ class Actions(private val ctx: Context) {
                 "App: ${if (version == null) "not installed" else "$pkg $version" + (s.installer.runsAs(pkg!!)?.let { ", $it" } ?: "")}",
                 dev.porthub.device.RuntimeResolver.engine(recipe)?.let { "Runs on: $it" },
                 status?.failedAt?.let { "The last start ended in a crash" },
-                s.files.record(game)?.let { dev.porthub.diagnostics.Around.files(it, game.store.label, s.files.tested(game, recipe.id)) },
+                (s.files.lastRecord(game) ?: recipe.data.target?.let(s.files::placedBuild))?.let { dev.porthub.diagnostics.Around.files(it, game.store.label, s.files.tested(game, recipe.id)) },
                 if (usesUnchecked(game, recipe)) "Files: the player's own, used although they didn't pass the check" else null,
                 record?.let { "Last setup: ${it.step} ${it.status}" + (it.error?.let { e -> " ($e)" } ?: "") },
             )
