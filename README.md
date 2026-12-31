@@ -38,7 +38,7 @@ What we stick to:
 | --- | --- |
 | **Community ports** | Ports made by their own developers, installed from their own releases. Most come from the [OpenPortsGames](https://openportsgames.com) catalog; `assets/extra_ports.json` adds ones from GitHub that aren't listed there yet. |
 | **PortHub forks** | Community ports with small changes so they find the game and start straight into it ([full list](#what-we-built-or-changed-for-1-click)). They credit the original developer. |
-| **PortHub's own** | Apps PortHub builds on your device from your copy of the game. The Unity runner plays Enter the Gungeon, Stacklands, Bomb Rush Cyberfunk, Darkwood, Ori, Risk of Rain 2 and Slime Rancher on Unity's own Android player, no port needed. Embed builds put your game inside a community port's APK (CelesteAndroid). |
+| **PortHub's own** | Apps PortHub builds on your device from your copy of the game. The Unity runner plays Enter the Gungeon, Stacklands, Bomb Rush Cyberfunk, Darkwood, Ori, Risk of Rain 2, Slime Rancher, Crow Country, Monster Train and Card Survival on Unity's own Android player, no port needed. Embed builds put your game inside a community port's APK (CelesteAndroid). |
 
 Each port has a **recipe** that says which files it needs, where they go and how it starts (see
 [Recipes](#recipes)). Community ports without one get a generic setup: install the APK and copy the game to
@@ -188,6 +188,8 @@ into one tap.
 | Ori and the Blind Forest: DE | Unity runner: Unity 5.3, with our own controller support. |
 | Risk of Rain 2 | Unity runner: the Windows build with sound, tuned to fix garbage-collection stutter. |
 | Slime Rancher | Unity runner: the Windows build, with its Direct3D shaders converted to OpenGL ES and controllers recognized as on Android. |
+| Crow Country, Card Survival: Tropical Island | Unity runner: the Windows builds, with their Direct3D shaders converted. Card Survival also saves when you leave it. |
+| Monster Train | Unity runner: the Windows build, with its videos on Android's decoder and controller support added. |
 | MONOMOON, Buckshot Roulette, Vital Shell, Overlooting, Digseum, Nodebuster, Funi Raccoon Game, Outhold, Ballionaire, Arctic Eggs, Magic Archery, A Game About Feeding A Black Hole | Godot runner: the game's own pack on Godot's Android player, with touch as the mouse, stand-ins for desktop add-ons, and C# games on Microsoft's .NET for Android. |
 | HoloCure, OTXO | Windows runner: the game's own Windows version through Box64 and DXVK, without Wine. Built on [santigt11](https://github.com/santigt11)'s runner. |
 | Celeste | Embed build: your Steam files go inside CelesteAndroid's APK, which imports them on first launch. |
@@ -386,7 +388,7 @@ Since version 0.5.1 you can send a report straight from PortHub: on a game's pag
 - **What's in it:** the port and its version, PortHub's version, your device model, chips, graphics driver and Android version, the engine the game runs on, and a random number for that report. For a problem, also the error,
   the first lines of a crash, how the game closed, its last log, PortHub's own log about that game, the game's settings in PortHub, your device's details and free space, and the maker's and model's numbers of connected controllers. For "how it runs", also your answers. And anything you write yourself.
 - **A report about PortHub itself** has PortHub's whole log, and that names the games it worked on. A report about a game only has what's about that game.
-- **Logs:** they go with a problem since the version after 0.6.0; older versions leave them out. They're switched on when the report opens, because most problems can't be found without them. You can switch each part off, and read all of it first.
+- **Logs:** they go with a problem since 0.6.1; older versions leave them out. They're switched on when the report opens, because most problems can't be found without them. You can switch each part off, and read all of it first.
 - **What isn't:** your store accounts, games list, saves or files. Account names, addresses and names of your own files are taken out of the text, but don't write anything private in it.
 - **Where it goes:** our report server, which runs at Cloudflare. Cloudflare sees your network address, as with every website. We keep only a scrambled form of it, for a day, to stop floods of reports.
 - **Who sees it:** problems become issues in a private GitHub repository that only maintainers can read. "How it runs" answers that we accept are shown to other players, without your note or the random number.

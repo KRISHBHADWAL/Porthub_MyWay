@@ -48,7 +48,7 @@ Fields with a fixed meaning and, with a problem, the parts of the report the pla
 | How it runs | What `PlayReport` has now, and the note | `community.json`, without note or id |
 | Problem | Port and version, PortHub's version, device model, chips, Android, driver, the step or error, the first lines of a crash, the player's words, and since form 2 the parts: how the game closed, its log, PortHub's log, settings and state, the device | An issue in the private repository, with the logs of the newest report that has them |
 
-- **Logs go along since form 2** (after PortHub 0.6.0). The first version left them out, and most of its reports couldn't be acted on: "no error given", without a device. They're switched on when the report opens, the player can switch each part off,
+- **Logs go along since form 2** (PortHub 0.6.1). The first version left them out, and most of its reports couldn't be acted on: "no error given", without a device. They're switched on when the report opens, the player can switch each part off,
   and can read all of it before pressing Send. PortHub cleans them, cuts the middle out of long ones, and the service cleans them again. How a game runs still comes without logs, because those answers can be shown to everyone.
 - **What isn't an error needs more than logs** (`Around.kt`): the buttons and axes Android gives a controller, the keyboard app, which touch layout is shown, the exact game files, heat and battery saver. A player who wrote nothing,
   about a problem PortHub knows no error for, is asked a question that fits it, and can still send the report as it is.
