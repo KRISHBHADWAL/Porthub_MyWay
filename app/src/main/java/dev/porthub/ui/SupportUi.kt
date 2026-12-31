@@ -29,7 +29,7 @@ internal fun SupportPage(url: String, updates: () -> Unit) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val updater = PortHubApp.services.updater
     val preview = updater.preview
-    Column(Modifier.fillMaxWidth().background(PanelColors.panel, Corner).padding(14.dp), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().glass().padding(14.dp), Arrangement.spacedBy(8.dp)) {
         Text("Free and open source, always.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         Text("Help fund ports and development. Everything in PortHub works the same without it.")
         PrimaryButton("Open Ko-fi in the browser") { uri.openUri(url) }
@@ -46,7 +46,7 @@ internal fun SupportPage(url: String, updates: () -> Unit) {
 
 @Composable
 private fun Channel(name: String, about: String, on: Boolean, press: () -> Unit) = Row(
-    Modifier.fillMaxWidth().focusRing(Corner).clip(Corner).background(PanelColors.panel)
+    Modifier.fillMaxWidth().focusRing(Corner).clip(Corner).glass()
         .border(1.dp, if (on) MaterialTheme.colorScheme.primary else PanelColors.item, Corner)
         .clickable(role = Role.Button, onClick = press).heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 10.dp),
     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,

@@ -97,7 +97,7 @@ internal fun DevicePage() {
     val clipboard = LocalClipboardManager.current
     var scanning by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().background(PanelColors.panel, Corner).padding(16.dp)) { DeviceRows(profile) }
+    Column(Modifier.fillMaxWidth().glass().padding(16.dp)) { DeviceRows(profile) }
     FlatRow("Copy the hardware report", if (copied) "Copied" else "For a bug report. It stays on this device until you paste it") { clipboard.setText(AnnotatedString(device.report())); copied = true }
     FlatRow(if (scanning) "Checking" else "Check the hardware again", enabled = !scanning) {
         scanning = true
@@ -192,7 +192,7 @@ private fun Assessment(profile: DeviceProfile) {
             // The games Discover lists. One with several ports counts once, with the port that fits best.
             .map { ports -> ports.map { s.device.check(it).fit }.minBy { BEST.indexOf(it) } }.let(dev.porthub.device.DeviceVerdict::of)
     }
-    Row(Modifier.fillMaxWidth().background(PanelColors.panel, Corner).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().glass().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Icon(if (verdict.good) Icons.Outlined.VerifiedUser else Icons.Outlined.ErrorOutline, null, tint = if (verdict.good) PanelColors.good else MaterialTheme.colorScheme.tertiary)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (profile.probed) verdict.title else "Checking your device", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -277,7 +277,7 @@ internal fun DeviceSetupScreen(onDone: (StartScreen.After) -> Unit) {
                                 Text(title, Modifier.padding(top = 4.dp, bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
                                 val hardware: @Composable () -> Unit = { Hardware(profile) }
                                 val settings: @Composable () -> Unit = {
-                                    Column(Modifier.background(PanelColors.panel, Corner).padding(16.dp)) { WarningsSwitch() }
+                                    Column(Modifier.glass().padding(16.dp)) { WarningsSwitch() }
                                     InfoPanel("Nothing to allow yet", "Android asks before PortHub may install a port or reach a game's folder. PortHub only asks for that when a game you set up needs it.")
                                 }
                                 if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -374,7 +374,7 @@ private fun Point(icon: androidx.compose.ui.graphics.vector.ImageVector, title: 
 @Composable
 private fun Hardware(profile: DeviceProfile) {
     var all by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().background(PanelColors.panel, Corner).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
+    Column(Modifier.fillMaxWidth().glass().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
         DeviceRows(profile, if (all) null else setOf("Device", "Android", "Graphics", "Memory"))
         LinkText(if (all) "Show less" else "Show technical details", Modifier.offset(x = (-8).dp), arrow = false) { all = !all }
     }

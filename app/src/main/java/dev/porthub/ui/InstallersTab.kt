@@ -132,7 +132,7 @@ internal fun SectionCard(
     background: Color = PanelColors.panel, line: Color = PanelColors.line, ink: Color = Color.White,
     trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
 ) = Column(
-    Modifier.fillMaxWidth().background(background, Corner).border(1.dp, line, Corner).padding(16.dp), Arrangement.spacedBy(Dim.gap),
+    Modifier.fillMaxWidth().then(if (background == PanelColors.panel && line == PanelColors.line) Modifier.glass() else Modifier.background(background, Corner).border(1.dp, line, Corner)).padding(16.dp), Arrangement.spacedBy(Dim.gap),
 ) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = ink)

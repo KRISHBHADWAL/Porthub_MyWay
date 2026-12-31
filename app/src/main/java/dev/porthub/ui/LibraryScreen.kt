@@ -784,7 +784,7 @@ private fun EmptyLibrary(rail: Boolean, menu: () -> Unit, title: String, add: ()
 internal fun SearchField(value: String, onChange: (String) -> Unit, focus: FocusRequester, onClose: () -> Unit, modifier: Modifier, stays: Boolean = false) {
     Row(
         modifier.height(Dim.touch).focusRing(RoundedCornerShape(24.dp), width = 2.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(24.dp)).padding(start = 14.dp),
+            .glass(RoundedCornerShape(24.dp)).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.Search, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -940,7 +940,9 @@ private fun GridCard(r: Shown, id: String, modifier: Modifier, open: (String, St
     val saves = savesOf(r)
     Card(
         onClick = { open(id, r.game.key) },
-        modifier = modifier.gameFocus(id).focusRing(RoundedCornerShape(12.dp), scale = 1.03f).greyedOut(!r.game.isMine),
+        modifier = modifier.gameFocus(id).focusRing(Corner, scale = 1.03f).greyedOut(!r.game.isMine).glass(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = Color.White),
+        shape = Corner,
     ) {
         Box {
             Cover(r.game, Modifier.fillMaxWidth().aspectRatio(460f / 215f))
@@ -967,7 +969,9 @@ private fun ListCard(r: Shown, id: String, open: (String, String) -> Unit) {
     val saves = savesOf(r)
     Card(
         onClick = { open(id, r.game.key) },
-        modifier = Modifier.fillMaxWidth().gameFocus(id).focusRing(RoundedCornerShape(12.dp)).greyedOut(!r.game.isMine),
+        modifier = Modifier.fillMaxWidth().gameFocus(id).focusRing(Corner).greyedOut(!r.game.isMine).glass(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = Color.White),
+        shape = Corner,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
@@ -995,7 +999,7 @@ private fun CompactCard(r: Shown, id: String, open: (String, String) -> Unit) {
     val focused = LibraryFilters.focused.value == id
     Row(
         Modifier.fillMaxWidth().height(40.dp).gameFocus(id).focusRing(RoundedCornerShape(8.dp), width = 2.dp)
-            .clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surface)
+            .clip(Corner).glass()
             .clickable { open(id, r.game.key) }.greyedOut(!r.game.isMine).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

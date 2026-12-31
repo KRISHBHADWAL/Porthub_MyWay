@@ -201,7 +201,7 @@ private fun Modifier.opens(t: Task, open: (String) -> Unit) = focusRing(Corner).
 
 @Composable
 private fun ActiveCard(t: Task, modifier: Modifier, open: (String) -> Unit) = Column(
-    Modifier.fillMaxWidth().background(PanelColors.panel, Corner).padding(8.dp), Arrangement.spacedBy(6.dp),
+    Modifier.fillMaxWidth().glass().padding(8.dp), Arrangement.spacedBy(6.dp),
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(modifier.weight(1f).opens(t, open).padding(4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -233,7 +233,7 @@ private fun ActiveCard(t: Task, modifier: Modifier, open: (String) -> Unit) = Co
 
 @Composable
 private fun NoteCard(t: Task, icon: ImageVector, tint: Color, modifier: Modifier, open: (String) -> Unit) = Row(
-    Modifier.fillMaxWidth().background(PanelColors.panel, Corner).padding(4.dp), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().glass().padding(4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Row(modifier.weight(1f).opens(t, open).heightIn(min = 54.dp).padding(horizontal = 10.dp, vertical = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(22.dp), tint = tint)

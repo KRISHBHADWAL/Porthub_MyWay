@@ -347,7 +347,7 @@ private fun DiscoverFront(
             }
         }
         Column(Modifier.weight(1f).verticalScroll(scroll).then(side).padding(top = RingTop, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
-            if (welcome) Column(Modifier.fillMaxWidth().background(PanelColors.panel, Corner).padding(14.dp), Arrangement.spacedBy(8.dp)) {
+            if (welcome) Column(Modifier.fillMaxWidth().glass().padding(14.dp), Arrangement.spacedBy(8.dp)) {
                 Text("Bring your games to Android", style = MaterialTheme.typography.titleLarge)
                 Text("From a store, or from files you already have.", style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle)
                 StartButtons(Modifier.fillMaxWidth(), add, connect, browseLabel = "Connect a store", first = Modifier.focusRequester(first))
@@ -402,7 +402,7 @@ private fun DiscoverFront(
 /** One port worth a look: small art with its name beside it. */
 @Composable
 private fun Featured(hero: Shown, fits: Map<Recipe, Fit>, rail: Boolean, modifier: Modifier, open: () -> Unit) = Row(
-    modifier.fillMaxWidth().focusRing(Corner).clip(Corner).background(PanelColors.panel).clickable(onClickLabel = "Explore port", onClick = open).padding(10.dp),
+    modifier.fillMaxWidth().focusRing(Corner).clip(Corner).glass().clickable(onClickLabel = "Explore port", onClick = open).padding(10.dp),
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {
     StoreArt(hero.game, (if (rail) Modifier.width(190.dp) else Modifier.weight(0.46f)).aspectRatio(616f / 353f).clip(Corner))
@@ -422,7 +422,7 @@ private fun Featured(hero: Shown, fits: Map<Recipe, Fit>, rail: Boolean, modifie
 /** A way to browse: an icon and a name. */
 @Composable
 private fun Way(icon: ImageVector, label: String, onClick: () -> Unit) = Row(
-    Modifier.focusRing(Corner).clip(Corner).background(PanelColors.panel).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).heightIn(min = Dim.touch).padding(horizontal = 14.dp),
+    Modifier.focusRing(Corner).clip(Corner).glass().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).heightIn(min = Dim.touch).padding(horizontal = 14.dp),
     Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
 ) {
     Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
@@ -513,7 +513,7 @@ private fun SettingsList(accounts: () -> Unit, focus: (SettingsPage) -> Modifier
     var drivers by remember { mutableStateOf(false) }
     if (drivers) DriverLibrary { drivers = false }
     Column(
-        focus(SettingsPage.DEVICE).fillMaxWidth().focusRing(Corner).clip(Corner).background(PanelColors.panel).clickable { go(SettingsPage.DEVICE) }.padding(14.dp),
+        focus(SettingsPage.DEVICE).fillMaxWidth().focusRing(Corner).clip(Corner).glass().clickable { go(SettingsPage.DEVICE) }.padding(14.dp),
         Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

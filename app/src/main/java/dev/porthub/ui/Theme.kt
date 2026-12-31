@@ -21,13 +21,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Typography
 
 private val Colors = darkColorScheme(
-    primary = Color(0xFFBD91FF),
-    onPrimary = Color(0xFF1B092D),
-    secondary = Color(0xFFA4D007),
-    background = Color(0xFF0C0C10),
-    surface = Color(0xFF17171E),
-    surfaceVariant = Color(0xFF26252F),
-    onSurfaceVariant = Color(0xFFC0BDCF),
+    primary = Color(0xFF7EF2DB),
+    onPrimary = Color(0xFF061E24),
+    secondary = Color(0xFFB09AFF),
+    background = Color(0xFF070D19),
+    surface = Color(0xFF111D33),
+    surfaceVariant = Color(0xFF223451),
+    onSurfaceVariant = Color(0xFFBCCCE1),
+    onBackground = Color(0xFFF3F7FF),
+    onSurface = Color(0xFFF3F7FF),
+    surfaceContainerHighest = Color(0xFF223550),
+    primaryContainer = Color(0xFF153D45),
+    onPrimaryContainer = Color(0xFFADFFF3),
+    outline = Color(0xFF8097B9),
     // Warnings are amber and failures red; blue ([PanelColors.notice]) only informs.
     tertiary = Color(0xFFEFBD65),
     error = Color(0xFFEF929F),
@@ -39,7 +45,7 @@ private val Colors = darkColorScheme(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 private val HandheldRipple = RippleConfiguration(
-    color = Color(0xFFD3B5FF),
+    color = Color(0xFFB4FFF0),
     rippleAlpha = RippleAlpha(draggedAlpha = 0.16f, focusedAlpha = 0f, hoveredAlpha = 0.08f, pressedAlpha = 0.16f),
 )
 
@@ -82,4 +88,4 @@ internal object Dim {
 }
 
 /** Buttons, art and panels all have the same corners. */
-internal val Corner = RoundedCornerShape(12.dp)
+internal val Corner = RoundedCornerShape(19.dp)
