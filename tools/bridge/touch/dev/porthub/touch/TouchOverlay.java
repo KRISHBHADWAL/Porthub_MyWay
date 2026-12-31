@@ -86,11 +86,14 @@ public final class TouchOverlay implements InputManager.InputDeviceListener {
             pad.insets(0, 0, 0, 0);
             return insets;
         });
-        // Not focusable, so controller buttons keep going to the game.
+        // Not focusable, so controller buttons keep going to the game. That alone would put this window above Android's keyboard
+        // and take its touches: FLAG_ALT_FOCUSABLE_IM keeps it below.
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 | WindowManager.LayoutParams.FLAG_SPLIT_TOUCH | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
         p.token = activity.getWindow().getDecorView().getWindowToken();
+        // The controls stay where they are when the keyboard opens.
+        p.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
         if (Build.VERSION.SDK_INT >= 28) p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         windows.addView(root, p);
         inputs.registerInputDeviceListener(this, new Handler(Looper.getMainLooper()));
