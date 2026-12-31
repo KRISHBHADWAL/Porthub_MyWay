@@ -1305,16 +1305,21 @@ class Actions(private val ctx: Context) {
         dev.porthub.diagnostics.Log.about("play:${start.recipe}") { dev.porthub.diagnostics.Log.i("Play", "back in PortHub $seconds s after the start") }
     }
 
-    /** What the device has left and what's connected to it: many problems come from that. A controller goes by its maker's and model's numbers only. */
+    /** What the device has left and what's connected to it: many problems come from that. */
     private fun conditions(): List<String> {
         fun gb(bytes: Long) = "%.1f GB".format(java.util.Locale.ROOT, bytes / 1e9)
         val memory = android.app.ActivityManager.MemoryInfo().also { ctx.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }
         val pads = android.view.InputDevice.getDeviceIds().toList().mapNotNull(android.view.InputDevice::getDevice)
-            .filter { !it.isVirtual && it.supportsSource(android.view.InputDevice.SOURCE_GAMEPAD) }.map { "%04x:%04x".format(it.vendorId, it.productId) }.distinct()
+            .filter { !it.isVirtual && it.supportsSource(android.view.InputDevice.SOURCE_GAMEPAD) }.map { d ->
+                dev.porthub.diagnostics.Around.pad(d.vendorId, d.productId, d.hasKeys(*dev.porthub.diagnostics.Around.KEYS), d.motionRanges.map { android.view.MotionEvent.axisToString(it.axis).removePrefix("AXIS_") })
+            }.distinct()
+        val power = ctx.getSystemService(android.os.PowerManager::class.java)
         return listOfNotNull(
             runCatching { "Free storage: ${gb(s.placer.sharedRoot().usableSpace)}, for PortHub's own files: ${gb(ctx.filesDir.usableSpace)}" }.getOrNull(),
             "Free memory: ${gb(memory.availMem)} of ${gb(memory.totalMem)}" + if (memory.lowMemory) ", low" else "",
-            "Controllers: " + pads.joinToString().ifEmpty { "none" },
+            "Battery saver: ${if (power.isPowerSaveMode) "on" else "off"}" + if (android.os.Build.VERSION.SDK_INT >= 29) ", heat: ${dev.porthub.diagnostics.Around.heat(power.currentThermalStatus)}" else "",
+            "Controllers: " + pads.joinToString("; ").ifEmpty { "none" },
+            runCatching { android.provider.Settings.Secure.getString(ctx.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD) }.getOrNull()?.substringBefore('/')?.ifBlank { null }?.let { "Keyboard app: $it" },
         )
     }
 
@@ -1359,6 +1364,7 @@ class Actions(private val ctx: Context) {
                 "App: ${if (version == null) "not installed" else "$pkg $version" + (s.installer.runsAs(pkg!!)?.let { ", $it" } ?: "")}",
                 dev.porthub.device.RuntimeResolver.engine(recipe)?.let { "Runs on: $it" },
                 status?.failedAt?.let { "The last start ended in a crash" },
+                s.files.record(game)?.let { dev.porthub.diagnostics.Around.files(it, game.store.label, s.files.tested(game, recipe.id)) },
                 if (usesUnchecked(game, recipe)) "Files: the player's own, used although they didn't pass the check" else null,
                 record?.let { "Last setup: ${it.step} ${it.status}" + (it.error?.let { e -> " ($e)" } ?: "") },
             )
@@ -1375,6 +1381,7 @@ class Actions(private val ctx: Context) {
                 },
                 s.gameSettings.values(recipe).takeIf { it.isNotEmpty() }?.let { v -> "Settings: " + v.entries.joinToString { "${it.key}=${it.value}" } },
                 (s.jobs.state.value[setupKey(recipe)]?.takeIf { it.running })?.let { "Now: " + (setupPart(game, recipe, s.jobs.state.value)?.message?.ifBlank { null } ?: it.message) },
+                if (pkg == null) null else runCatching { touch(recipe) }.getOrNull()?.let(dev.porthub.diagnostics.Around::touch),
                 pkg?.let { "File access: ${if (dev.porthub.ports.FileAccess.granted(ctx, it)) "yes" else "no, or it doesn't ask for it"}" },
                 *conditions().toTypedArray(),
                 "May install apps: ${if (s.installer.canInstall()) "yes" else "no"}" +

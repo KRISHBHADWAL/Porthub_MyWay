@@ -124,7 +124,7 @@ private fun Review(draft: ReportDraft, old: KeptReport?, close: () -> Unit) {
             ReportPage.SENT -> ReadContent(sent?.payload?.let(SentReport::readable).orEmpty(), "What goes to the server") { page = ReportPage.MAIN }
             ReportPage.SENDS -> ReadContent(json?.let { SentReport.readable(it) }.orEmpty(), "Everything that is sent") { page = ReportPage.SEND }
             ReportPage.SEND -> {
-                SendContent(draft.play, draft.facts?.port == "porthub", type, { type = it }, json, onRead = { page = ReportPage.SENDS }, onSend = {
+                SendContent(draft.play, draft.facts?.port == "porthub", type, { type = it }, json, draft.facts?.ask(type, words), onRead = { page = ReportPage.SENDS }, onSend = {
                     page = ReportPage.MAIN
                     val t = text
                     val now = json
@@ -190,7 +190,7 @@ internal fun ReportContent(
         Text(draft.about + if (old) " / ${dated(draft.made)}" else "", style = MaterialTheme.typography.bodySmall, color = PanelColors.subtle)
     }
     if (!old) {
-        OutlinedTextField(words, onWords, Modifier.fillMaxWidth(), label = { Text(if (draft.play) "Anything to add? (optional)" else "What went wrong? (optional)") }, minLines = 2, maxLines = 6)
+        OutlinedTextField(words, onWords, Modifier.fillMaxWidth(), label = { Text(if (draft.play) "Anything to add? (optional)" else "What went wrong, and what did you do just before? (optional)") }, minLines = 2, maxLines = 6)
         GroupLabel("What's in it")
         Column {
             for (p in draft.parts) if (p.text.isNotBlank()) Row(
@@ -265,7 +265,7 @@ private fun SendButtons(row: SendRow) {
 
 /** What sending means, and everything that would be sent. The button on this page is the player's consent, so a change to what it says needs a new [SentReport.CONSENT]. */
 @Composable
-internal fun SendContent(play: Boolean, porthub: Boolean, type: ProblemType?, onType: (ProblemType) -> Unit, json: String?, onRead: () -> Unit, onSend: () -> Unit, onBack: () -> Unit) {
+internal fun SendContent(play: Boolean, porthub: Boolean, type: ProblemType?, onType: (ProblemType) -> Unit, json: String?, ask: String?, onRead: () -> Unit, onSend: () -> Unit, onBack: () -> Unit) {
     Text("Send this report?", style = MaterialTheme.typography.titleLarge)
     Text(
         if (play) "It helps other players. Once somebody has checked it, PortHub can show everyone your answers with the port's version, the device model and its graphics chip. Your note isn't shown."
@@ -286,6 +286,11 @@ internal fun SendContent(play: Boolean, porthub: Boolean, type: ProblemType?, on
     if (!play) PanelButton("Read all of it" + (json?.let { "  (${Formatter.formatShortFileSize(LocalContext.current, it.toByteArray().size.toLong())})" } ?: ""), onRead, enabled = json != null)
     val chosen = play || type != null
     if (!chosen) Text("Choose what it's about first.", color = PanelColors.subtle)
+    // Only a hint: the player can always send it as it is.
+    ask?.let {
+        Text("You haven't written anything yet, and the logs may not show this problem. $it", color = PanelColors.subtle)
+        PanelButton("Write something", onBack)
+    }
     PanelButton("Send", onSend, primary = true, enabled = chosen && json != null)
     PanelButton("Back", onBack)
 }

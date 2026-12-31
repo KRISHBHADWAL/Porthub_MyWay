@@ -95,6 +95,21 @@ data class SendFacts(
     val guess: ProblemType? get() = when { step != null -> ProblemType.SETUP; crash != null -> ProblemType.CRASH; else -> null }
 
     /**
+     * What to ask a player who wrote nothing about a problem of this [type]. Null when PortHub knows an error, which says enough: logs
+     * alone don't show a wrong picture, a missing sound or a button that does something else.
+     */
+    fun ask(type: ProblemType?, words: String): String? = if (play != null || words.isNotBlank()) null else when (type) {
+        null -> null
+        ProblemType.SETUP -> if (setup != null) null else "What did you press, and where did it stop?"
+        ProblemType.CRASH -> if (crash != null) null else "When does it close: at the start, or after doing something? Does it happen every time?"
+        ProblemType.GRAPHICS -> "What looks wrong, and where in the game? Is it always there?"
+        ProblemType.SOUND -> "What is missing or wrong: music, voices, effects, or all of it?"
+        ProblemType.CONTROLS -> "Do you use touch or a controller, and which one? What did you press, and what happened?"
+        ProblemType.SAVES -> "What happened to the save, and what did you do before that?"
+        ProblemType.OTHER -> "What happened, and what did you expect?"
+    }
+
+    /**
      * The report as it's shown and sent. Setup errors and crashes have fields of their own only in a report about them: those tell the
      * gateway which reports are about the same problem. [parts]: what goes with it, whatever it's about.
      */
