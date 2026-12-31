@@ -84,6 +84,8 @@ public class GameActivity extends NativeActivity {
         if (!stub.setExecutable(true, true)) throw new java.io.IOException("stub-x64");
         File log = new File(BridgeProvider.property(this, "log"));
         log.getParentFile().mkdirs();
+        // The run before stays readable, so opening the game again after a crash doesn't lose what it said.
+        if (log.length() > 0) log.renameTo(new File(log.getParentFile(), log.getName().replaceFirst("\\.log$", "") + ".prev.log"));
         Os.setenv("KD_STUB", stub.getPath(), true);
         Os.setenv("KD_DXVK_DIR", dir.getPath(), true);
         Os.setenv("KD_LOG_FILE", log.getPath(), true);
