@@ -23,7 +23,7 @@ class GameLogsTest {
 
     @Test fun androidsChatterIsLeftOut() {
         val said = "12-31 16:47:37.834 I/Unity   (14082): Built from\n12-31 16:47:43.530 E/CCodec  (14082): it failed\n\tat a.b.C\n12-31 16:47:58.896 E/AndroidRuntime(14082): FATAL EXCEPTION: main"
-        val log = put("last-run.log", 1, "12-31 16:47:43.531 D/CCodec  (14082):   int32_t level = 0\n12-31 16:47:43.530 W/Codec2Client(14082): query -- param skipped\nm0: objc: -[MTLStencilDescriptor setReadMask:] stored as property\n$said\n12-31 16:47:43.539 D/CCodecBuffers(14082): }")
+        val log = put("last-run.log", 1, "12-31 16:47:43.531 D/CCodec  (14082):   int32_t level = 0\n12-31 16:47:43.530 W/Codec2Client(14082): query -- param skipped\nm0: objc: -[MTLStencilDescriptor setReadMask:] stored as property\n12-25 15:37:29.896 I/porthub-il2cpp(22438): [cbuf] trace 7: done\n$said\n12-31 16:47:43.539 D/CCodecBuffers(14082): }")
         assertEquals(said, GameLogs.tail(log))
     }
 

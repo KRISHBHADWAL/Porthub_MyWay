@@ -42,6 +42,9 @@ object Around {
         ).joinToString(", ")
     }
 
+    /** When the app was installed: a game PortHub built before a fix came out doesn't have it yet, whatever PortHub's own version is. */
+    fun installed(at: Long): String = ", installed " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(at))
+
     /** Android's name for how hot the device is (PowerManager.getCurrentThermalStatus). A hot one slows games down. */
     fun heat(status: Int): String = listOf("normal", "light", "moderate", "severe", "critical", "emergency", "shutdown").getOrElse(status) { "$status" }
 }

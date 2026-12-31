@@ -1349,7 +1349,9 @@ class Actions(private val ctx: Context) {
         val status = portStatus(recipe)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val pkg = s.installer.knownPackage(recipe)
-            val version = pkg?.let { runCatching { ctx.packageManager.getPackageInfo(it, 0).versionName }.getOrNull() }
+            val app = pkg?.let { runCatching { ctx.packageManager.getPackageInfo(it, 0) }.getOrNull() }
+            val runsAs = pkg?.let(s.installer::runsAs)
+            val engine = dev.porthub.device.RuntimeResolver.engine(recipe, runsAs)
             val record = s.journal.records.value[recipe.id]
             val dir = java.io.File(s.placer.sharedRoot(), "PortHub/${folderName(game)}")
             val runs = if (status?.diagnostics == true && pkg != null) s.bridge.diagnostics(pkg, s.unityBuilder.signingCertificate()) else null
@@ -1361,8 +1363,8 @@ class Actions(private val ctx: Context) {
             val about = listOfNotNull(
                 "PortHub ${BuildConfig.VERSION_NAME}, Android ${android.os.Build.VERSION.RELEASE}",
                 "Game: ${game.name} (${game.store.label})", "Port: ${recipe.name} [${recipe.id}]",
-                "App: ${if (version == null) "not installed" else "$pkg $version" + (s.installer.runsAs(pkg!!)?.let { ", $it" } ?: "")}",
-                dev.porthub.device.RuntimeResolver.engine(recipe)?.let { "Runs on: $it" },
+                "App: " + (app?.let { "$pkg ${it.versionName}" + runsAs?.let { r -> ", $r" }.orEmpty() + dev.porthub.diagnostics.Around.installed(it.lastUpdateTime) } ?: "not installed"),
+                engine?.let { "Runs on: $it" },
                 status?.failedAt?.let { "The last start ended in a crash" },
                 (s.files.lastRecord(game) ?: recipe.data.target?.let(s.files::placedBuild))?.let { dev.porthub.diagnostics.Around.files(it, game.store.label, s.files.tested(game, recipe.id)) },
                 if (usesUnchecked(game, recipe)) "Files: the player's own, used although they didn't pass the check" else null,
@@ -1382,7 +1384,7 @@ class Actions(private val ctx: Context) {
                 s.gameSettings.values(recipe).takeIf { it.isNotEmpty() }?.let { v -> "Settings: " + v.entries.joinToString { "${it.key}=${it.value}" } },
                 (s.jobs.state.value[setupKey(recipe)]?.takeIf { it.running })?.let { "Now: " + (setupPart(game, recipe, s.jobs.state.value)?.message?.ifBlank { null } ?: it.message) },
                 if (pkg == null) null else runCatching { touch(recipe) }.getOrNull()?.let(dev.porthub.diagnostics.Around::touch),
-                pkg?.let { "File access: ${if (dev.porthub.ports.FileAccess.granted(ctx, it)) "yes" else "no, or it doesn't ask for it"}" },
+                pkg?.let { "File access: ${dev.porthub.ports.FileAccess.said(ctx, it)}" },
                 *conditions().toTypedArray(),
                 "May install apps: ${if (s.installer.canInstall()) "yes" else "no"}" +
                     s.dialogs.requests.value.joinToString("") { ". Waiting for: ${it.title} (opened ${it.opened} times, ${if (it.seen) "shown" else "not seen"})" },
@@ -1403,8 +1405,8 @@ class Actions(private val ctx: Context) {
             ), facts = facts(recipe.id, playRelease(recipe) ?: "not installed").let { f ->
                 val failed = record?.takeIf { it.error != null && it.status != dev.porthub.setup.SetupStatus.DONE }
                 f.copy(
-                    driver = if ((runs?.crashed ?: 0) > 0) null else driverName(status), engine = dev.porthub.device.RuntimeResolver.engine(recipe), step = failed?.step?.name, setup = failed?.error, crash = runs?.trouble(), oddEnd = runs?.oddEnd(),
-                    abi = if (pkg != null && s.installer.runsAs(pkg) == "32-bit") android.os.Build.SUPPORTED_32_BIT_ABIS.firstOrNull() ?: f.abi else f.abi,
+                    driver = if ((runs?.crashed ?: 0) > 0) null else driverName(status), engine = engine, step = failed?.step?.name, setup = failed?.error, crash = runs?.trouble(), oddEnd = runs?.oddEnd(),
+                    abi = if (runsAs == "32-bit") android.os.Build.SUPPORTED_32_BIT_ABIS.firstOrNull() ?: f.abi else f.abi,
                 )
             })
             ""
