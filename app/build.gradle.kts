@@ -19,12 +19,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.porthub"
+        applicationId = "dev.porthub.myway"
         minSdk = 26
         targetSdk = 36
-        versionCode = 52
+        versionCode = 53
         testInstrumentationRunner = "dev.porthub.BridgeCheck"
-        versionName = "0.6.1"
+        versionName = "0.6.2-preview.1"
         // Where reports go that players choose to send (docs/report-gateway.md). Releases set it, and tools/check_release.py checks that. Empty: PortHub offers no sending.
         buildConfigField("String", "REPORTS_URL", "\"${project.findProperty("porthub.reportsUrl") ?: ""}\"")
         // The Ko-fi page (docs/supporter-preview.md). Empty: PortHub doesn't show one yet.
@@ -39,13 +39,21 @@ android {
     // The screenshot helpers in androidTest aren't part of the app.
     lint { ignoreTestSources = true }
 
-    if (providers.gradleProperty("porthub.thorQa").orNull == "true") {
-        buildTypes.getByName("debug").applicationIdSuffix = ".thorqa"
+    // Release signing is opt-in. CI and fresh checkouts produce an unsigned release.
+    val myWayKey = providers.environmentVariable("MYWAY_KEYSTORE").orNull
+    if (!myWayKey.isNullOrBlank()) {
+        signingConfigs.create("myway") {
+            storeFile = file(myWayKey)
+            storePassword = providers.environmentVariable("MYWAY_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("MYWAY_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("MYWAY_KEY_PASSWORD").get()
+        }
     }
     buildTypes {
+        debug { applicationIdSuffix = if (providers.gradleProperty("porthub.thorQa").orNull == "true") ".thorqa" else ".debug" }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("myway")
         }
     }
     compileOptions {

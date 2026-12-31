@@ -2,8 +2,8 @@
 # one. For a branch without one, start it by hand:
 #   gh workflow run build.yml --ref <branch>
 #
-# The app it builds isn't kept: it's signed with a key made up for that run, so it couldn't update anyone's PortHub, and
-# it has no Hades runner (see tools/hades-runner). Releases are built on the maintainer's computer.
+# CI never receives the release key. The debug APK has its own ID and a temporary certificate.
+# The Hades runner needs separate local assets (tools/hades-runner).
 name: Build and test
 
 on:
@@ -43,6 +43,16 @@ jobs:
         run: sh gradlew testDebugUnitTest :app:compileDebugAndroidTestKotlin assembleRelease -Pporthub.deviceOnly=true --continue --console=plain
 
       # Fails on errors; warnings are only in the report.
+      - name: Build ARM64 preview
+        run: sh gradlew :app:assembleDebug -Pporthub.deviceOnly=true --console=plain
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MyWay-arm64-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Lint
         if: ${{ !cancelled() }}
         run: sh gradlew lintDebug -Pporthub.deviceOnly=true --console=plain

@@ -480,7 +480,7 @@ internal fun SettingsScreen(rail: Boolean, menu: () -> Unit, back: () -> Unit, a
                     }
                     SettingsPage.UPDATES -> {
                         UpdatesCard()
-                        val channel = if (PortHubApp.services.updater.preview) "Supporter Preview" else "Stable"
+                        val channel = if (PortHubApp.services.updater.preview) "MyWay Preview" else "Stable"
                         if (support.isEmpty()) FlatRow("Release channel", later = if (channel == "Stable") "Stable. Preview versions aren't ready yet" else channel)
                         else FlatRow("Release channel", channel) { page = SettingsPage.SUPPORT }
                     }
@@ -489,7 +489,8 @@ internal fun SettingsScreen(rail: Boolean, menu: () -> Unit, back: () -> Unit, a
                     SettingsPage.ABOUT -> {
                         val uri = androidx.compose.ui.platform.LocalUriHandler.current
                         FlatRow("PortHub ${PortHubApp.services.updater.currentVersion}", "Free and open source, GPL-3.0")
-                        FlatRow("Source code and credits", "On GitHub") { uri.openUri("https://github.com/PepePondo/PortHub") }
+                        FlatRow("PortHub MyWay", "Source code and changes") { uri.openUri("https://github.com/KRISHBHADWAL/Porthub_MyWay") }
+                        FlatRow("Original PortHub", "PepePondo and contributors") { uri.openUri("https://github.com/PepePondo/PortHub") }
                         FlatRow("Licences", "PortHub's own, and of everything it's made with") { page = SettingsPage.LICENCES }
                         ReportRows()
                         LogRow()

@@ -43,8 +43,10 @@ class AppUpdaterTest {
         assertTrue("older" in AppUpdater.problem(own.copy(versionCode = 45), own)!!)
     }
 
-    @Test fun leavesUnreadableCertificatesToAndroid() {
-        assertNull(AppUpdater.problem(own.copy(versionCode = 47, signers = emptySet()), own))
+    @Test fun rejectsMissingSignersAndReplays() {
+        assertTrue(AppUpdater.problem(own.copy(versionCode = 47, signers = emptySet()), own) != null)
+        assertTrue(AppUpdater.problem(own, own) != null)
+        assertEquals("KRISHBHADWAL/Porthub_MyWay", AppUpdater.REPO)
     }
 
     @Test fun waitsOnlyForAConfirmedInstall() {

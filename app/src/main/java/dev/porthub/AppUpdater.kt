@@ -22,7 +22,7 @@ import okhttp3.Request
 import java.io.File
 
 /**
- * Keeps PortHub itself up to date from its GitHub releases (github.com/PepePondo/PortHub). It checks the latest
+ * Keeps PortHub itself up to date from its GitHub releases (github.com/KRISHBHADWAL/Porthub_MyWay). It checks the latest
  * release when PortHub starts (at most every few hours, if the player leaves it on) and offers the update; one tap
  * downloads the APK, checks it and hands it to Android's installer, which asks the player to confirm. Releases are signed with
  * the same key, so they install over the current version and keep everything.
@@ -108,7 +108,7 @@ class AppUpdater(
     fun openWhatsNew() {
         scope.launch {
             runCatching { newIn(releases(), null, currentVersion) }
-                .onSuccess { if (it.isEmpty()) _state.value = State.Failed(if (preview) "The notes for this preview are in its post on Ko-fi." else "PortHub $currentVersion has no release notes on GitHub.") else _whatsNew.value = it }
+                .onSuccess { if (it.isEmpty()) _state.value = State.Failed(if (preview) "MyWay preview notes are in the development branch on GitHub." else "PortHub $currentVersion has no release notes on GitHub.") else _whatsNew.value = it }
                 .onFailure { _state.value = State.Failed("Couldn't get the release notes: ${it.message ?: it.javaClass.simpleName}") }
         }
     }
@@ -185,6 +185,7 @@ class AppUpdater(
     private fun github(path: String): String {
         val req = Request.Builder().url("https://api.github.com/repos/$REPO/$path").header("Accept", "application/vnd.github+json").build()
         return http.newCall(req).execute().use { r ->
+            if (r.code == 404 && path == "releases/latest") return@use ""
             check(r.isSuccessful) { "GitHub returned HTTP ${r.code}" }
             r.body.string()
         }
@@ -195,7 +196,7 @@ class AppUpdater(
     }
 
     private suspend fun fetch(): Update? = withContext(Dispatchers.IO) {
-        val rel = PortJson.decodeFromString(Release.serializer(), github("releases/latest"))
+        val rel = PortJson.decodeFromString(Release.serializer(), github("releases/latest").ifBlank { return@withContext null })
         val version = rel.tag_name.removePrefix("v")
         if (rel.draft || rel.prerelease || !isNewer(version, currentVersion)) return@withContext null
         val apks = rel.assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
@@ -214,7 +215,7 @@ class AppUpdater(
     }
 
     companion object {
-        const val REPO = "PepePondo/PortHub"
+        const val REPO = "KRISHBHADWAL/Porthub_MyWay"
         private const val KEY_AUTO = "auto_check"
         private const val KEY_LAST = "last_check"
         private const val KEY_FOUND = "found_update"
@@ -241,15 +242,15 @@ class AppUpdater(
 
         /**
          * Android refuses these too, but only after the player has confirmed, and with a message that says little.
-         * When a certificate can't be read, Android decides.
+         * Reject incomplete identity information before prompting.
          */
         internal fun problem(update: ApkIdentity?, own: ApkIdentity): String? = when {
             update == null -> "the downloaded file isn't an app Android can read. Try again."
             update.packageName != own.packageName -> "the downloaded file is another app (${update.packageName}), so it wasn't installed."
-            update.signers.isNotEmpty() && own.signers.isNotEmpty() && update.signers.none { it in own.signers } ->
+            update.signers.isEmpty() || update.signers != own.signers ->
                 "the downloaded file is signed with another key than your PortHub, so it wasn't installed. " +
                     "If you installed PortHub from somewhere else, get it from its GitHub page."
-            update.versionCode < own.versionCode -> "the downloaded file is older than your PortHub, so it wasn't installed."
+            update.versionCode <= own.versionCode -> "the downloaded file is the same version or older than your MyWay build, so it wasn't installed."
             else -> null
         }
 
