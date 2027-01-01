@@ -77,7 +77,7 @@ internal fun HubLayout(
         Surface(color = MaterialTheme.colorScheme.background) {
             // Tapping beside the menu closes it; taps on the card itself stay there.
             Box(
-                Modifier.fillMaxSize().myWaySky().pointerInput(dismiss) { detectTapGestures { dismiss() } }.safeDrawingPadding().onPreviewKeyEvent(::handleButton),
+                Modifier.fillMaxSize().arcShiftSky().pointerInput(dismiss) { detectTapGestures { dismiss() } }.safeDrawingPadding().onPreviewKeyEvent(::handleButton),
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.pointerInput(Unit) { detectTapGestures {} }.border(1.dp, line, RoundedCornerShape(24.dp))) {
@@ -92,7 +92,7 @@ internal fun HubLayout(
     val mode = input.inputMode
     LaunchedEffect(mode) { if (mode == InputMode.Touch) entry.requestFocus() }
     Surface(color = MaterialTheme.colorScheme.background) {
-        Row(Modifier.fillMaxSize().myWaySky().safeDrawingPadding().onPreviewKeyEvent(::handleButton).focusRequester(entry).focusable()) {
+        Row(Modifier.fillMaxSize().arcShiftSky().safeDrawingPadding().onPreviewKeyEvent(::handleButton).focusRequester(entry).focusable()) {
             if (rail) {
                 Navigation(active, busy, focus, navigate, Modifier.width(if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) 204.dp else 178.dp).fillMaxHeight())
                 VerticalDivider(color = line)
@@ -103,7 +103,7 @@ internal fun HubLayout(
                 if (!rail && mode == InputMode.Touch && config.screenHeightDp >= 600 &&
                     androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f &&
                     WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) {
-                    MyWayDock(navItems, active, busy, navigate)
+                    ArcShiftDock(navItems, active, busy, navigate)
                 }
             }
         }
@@ -120,7 +120,7 @@ private fun Navigation(active: String, busy: Int, focus: FocusRequester, navigat
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 540
     Column(modifier.background(Color(0x5512233B)).verticalScroll(rememberScrollState()).padding(if (compact) 6.dp else 12.dp)) {
         Row(Modifier.height(if (compact) 38.dp else 58.dp).align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.porthub.R.drawable.porthub_mark), null, Modifier.width(40.dp))
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.porthub.R.drawable.arcshift_mark), null, Modifier.width(40.dp))
             Spacer(Modifier.width(8.dp))
             Column {
                 Wordmark(94)
@@ -214,7 +214,7 @@ internal fun HomeScreen(
     if (!rail && hero == null && shelves.isEmpty() && !connected && owned.isEmpty() && tasks.count == 0 && tasks.paused.isEmpty()) return Column(Modifier.fillMaxSize().dpadEntry(homeEntry) { first.requestFocus() }.padding(horizontal = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = menu, modifier = Modifier.focusRing()) { Icon(Icons.Outlined.Menu, "Navigation") }
-            Text("MyWay", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+            Text("ArcShift", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
         }
         Reach(false, top = {
             Emblem(Modifier.fillMaxWidth().height(340.dp)) { Wordmark(200); PreviewMark() }
@@ -234,7 +234,7 @@ internal fun HomeScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = if (rail) 24.dp else 14.dp)) {
             if (!rail) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = menu, modifier = Modifier.focusRing()) { Icon(Icons.Outlined.Menu, "Navigation") }
-                Text("MyWay", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+                Text("ArcShift", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
                 if (hero != null || shelves.isNotEmpty()) AddGamesButton(onClick = add)
             }
             if (hero == null) Box(Modifier.fillMaxWidth().heightIn(min = if (rail) 138.dp else 176.dp)) {
@@ -453,14 +453,14 @@ private fun PreviewMark() {
 
 @Composable
 internal fun Wordmark(width: Int) {
-    Text("MyWay", fontSize = (width * .255f).sp, fontWeight = FontWeight.Black,
-        letterSpacing = (-.8).sp, lineHeight = (width * .29f).sp, maxLines = 1,
+    Text("ArcShift", fontSize = (width * .205f).sp, fontWeight = FontWeight.Black,
+        letterSpacing = (-.8).sp, lineHeight = (width * .25f).sp, maxLines = 1,
         color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
 internal fun Orbit(modifier: Modifier) {
-    Canvas(modifier.clip(Corner).myWaySky()) {
+    Canvas(modifier.clip(Corner).arcShiftSky()) {
         val r = min(size.width * .46f, size.height * .76f)
         if (r <= 0f) return@Canvas
         val origin = Offset(size.width * .83f, size.height * .86f)

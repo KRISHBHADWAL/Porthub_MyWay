@@ -51,8 +51,8 @@ fun LoginScreen(steam: SteamManager, state: SteamState) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.porthub.R.drawable.porthub_mark), null, Modifier.width(128.dp))
-            Text("PortHub", style = MaterialTheme.typography.headlineLarge)
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.porthub.R.drawable.arcshift_mark), null, Modifier.width(128.dp))
+            Text("ArcShift", style = MaterialTheme.typography.headlineLarge)
             Text(
                 "Sign in to Steam to see which of your games have native Android ports.",
                 textAlign = TextAlign.Center,

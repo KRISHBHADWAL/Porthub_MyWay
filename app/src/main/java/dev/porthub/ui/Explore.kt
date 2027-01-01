@@ -480,7 +480,7 @@ internal fun SettingsScreen(rail: Boolean, menu: () -> Unit, back: () -> Unit, a
                     }
                     SettingsPage.UPDATES -> {
                         UpdatesCard()
-                        val channel = if (PortHubApp.services.updater.preview) "MyWay Preview" else "Stable"
+                        val channel = if (PortHubApp.services.updater.preview) "ArcShift Preview" else "Stable"
                         if (support.isEmpty()) FlatRow("Release channel", later = if (channel == "Stable") "Stable. Preview versions aren't ready yet" else channel)
                         else FlatRow("Release channel", channel) { page = SettingsPage.SUPPORT }
                     }
@@ -488,8 +488,8 @@ internal fun SettingsScreen(rail: Boolean, menu: () -> Unit, back: () -> Unit, a
                     SettingsPage.LICENCES -> LicencesPage()
                     SettingsPage.ABOUT -> {
                         val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                        FlatRow("PortHub ${PortHubApp.services.updater.currentVersion}", "Free and open source, GPL-3.0")
-                        FlatRow("PortHub MyWay", "Source code and changes") { uri.openUri("https://github.com/KRISHBHADWAL/Porthub_MyWay") }
+                        FlatRow("ArcShift ${PortHubApp.services.updater.currentVersion}", "Free and open source, GPL-3.0")
+                        FlatRow("ArcShift", "Source code and changes") { uri.openUri("https://github.com/KRISHBHADWAL/Porthub_MyWay") }
                         FlatRow("Original PortHub", "PepePondo and contributors") { uri.openUri("https://github.com/PepePondo/PortHub") }
                         FlatRow("Licences", "PortHub's own, and of everything it's made with") { page = SettingsPage.LICENCES }
                         ReportRows()
@@ -558,7 +558,7 @@ private fun SettingsList(accounts: () -> Unit, focus: (SettingsPage) -> Modifier
     }
     IconRow(Icons.Outlined.Cloud, "Save management", "", tint = purple, later = "One place for every game isn't ready yet. Use the cloud on a game's page") {}
     line()
-    label("PortHub")
+    label("ArcShift")
     if (support.isEmpty()) IconRow(Icons.Outlined.FavoriteBorder, "Support PortHub", "", tint = purple, later = "Not ready yet") {}
     else IconRow(Icons.Outlined.FavoriteBorder, "Support PortHub", "Help fund it, and get early builds", focus(SettingsPage.SUPPORT), purple) { go(SettingsPage.SUPPORT) }
     IconRow(Icons.Outlined.Inventory2, "Updates & release channel", "Version ${PortHubApp.services.updater.currentVersion}", focus(SettingsPage.UPDATES), purple) { go(SettingsPage.UPDATES) }

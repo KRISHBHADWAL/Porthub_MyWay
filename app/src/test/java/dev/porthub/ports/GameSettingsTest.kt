@@ -154,4 +154,40 @@ class GameSettingsTest {
         val f = File.createTempFile("log", ".txt").apply { writeText("first line\nsecond\nthird\n") }
         assertEquals("third\n", logTail(f, 10)); assertEquals(f.readText(), logTail(f)); f.delete()
     }
+
+    @Test fun godotProfilesReachTheRunnerAndRespectRefresh() {
+        val games = recipes.filter { it.godot != null && it.settings != null }
+        assertTrue(games.isNotEmpty())
+        for (r in games) {
+            val options = r.settings!!.usable(r)
+            val choices = Performance.choices(options, true)
+            val normal = Performance.choices(options, false)
+            assertFalse(normal.any { it.label.contains("120 FPS") })
+            for ((label, pair) in mapOf("Performance" to (720 to 60), "Endurance" to (720 to 30),
+                    "Balanced" to (900 to 40), "High refresh" to (720 to 120))) {
+                val preset = choices.single { it.label.startsWith(label) }
+                settings.applyGraphics(r, preset.values)
+                assertEquals(r.id, mapOf("height" to pair.first, "fps" to pair.second), settings.runner(r))
+            }
+            settings.applyGraphics(r, choices.first().values)
+            assertEquals(emptyMap<String, Int>(), settings.runner(r))
+        }
+    }
+
+    @Test fun unityOnlyReceivesItsSupportedSettings() {
+        val r = recipe("etg-unity")
+        val presets = Performance.choices(r.settings!!.usable(r), true)
+        settings.applyGraphics(r, presets.single { it.label.startsWith("Performance") }.values)
+        assertEquals(mapOf("fps" to 60), settings.runner(r))
+        assertFalse(presets.any { it.label.contains("120 FPS") })
+        assertTrue(Performance.choices(emptyList(), true).isEmpty())
+    }
+
+    @Test fun steamIndexPreservesOrderAndDuplicatesWithinAnAppAreIgnored() {
+        val repo = RecipeRepository(recipes)
+        for (id in recipes.flatMap { it.steamAppIds }.distinct())
+            assertEquals(recipes.filter { id in it.steamAppIds }, repo.forApp(id))
+        val r = recipe("etg-unity").copy(steamAppIds = listOf(1, 1))
+        assertEquals(listOf(r), RecipeRepository(listOf(r)).forApp(1))
+    }
 }

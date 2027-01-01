@@ -76,6 +76,8 @@ import dev.porthub.PortHubApp
 import dev.porthub.ports.ConfigFile
 import dev.porthub.ports.ConfigFiles
 import dev.porthub.ports.GameSettings
+import dev.porthub.device.isOnePlus13s
+import dev.porthub.ports.Performance
 import dev.porthub.ports.Mod
 import dev.porthub.ports.ModFolder
 import dev.porthub.ports.ModOption
@@ -166,6 +168,12 @@ internal fun GameSettingsPage(
     ) {
         when (tab) {
             SettingsTab.GRAPHICS, SettingsTab.CONTROLS -> {
+                if (tab == SettingsTab.GRAPHICS && !old && (!here || follows?.getOrNull() != null)) {
+                    PerformancePicker(options, values) { preset ->
+                        s.gameSettings.applyGraphics(r, preset.values)
+                        changed += 1
+                    }
+                }
                 if (tab == SettingsTab.GRAPHICS && ownDriver) DriverSetting(
                     r, here, status, driversChanged, onSetUp = { onSetUp(r); onDone() }, onChanged = { driversChanged += 1 },
                 )
@@ -197,7 +205,13 @@ internal fun GameSettingsPage(
                     }
                 }
                 val edited by produceState(emptySet<String>(), mods) { value = withContext(Dispatchers.IO) { mods.orEmpty().filter { modFolder?.changed(it.id) == true }.map { it.id }.toSet() } }
-                ModsTab(mods.orEmpty(), edited, error, onSwitch = { m, on -> change { set(m.id, on) } },
+                var enabledOnly by remember(r) { mutableStateOf(false) }
+                val allMods = mods.orEmpty()
+                val activeMods = allMods.count { it.on }
+                LaunchedEffect(activeMods) { if (activeMods == 0) enabledOnly = false }
+                if (allMods.size > 1 && activeMods > 0) FlatRow("Active mods  ·  $activeMods of ${allMods.size}",
+                    if (enabledOnly) "Showing enabled mods. Tap to show all." else "Tap to show enabled mods only.") { enabledOnly = !enabledOnly }
+                ModsTab(if (enabledOnly && activeMods > 0 && allMods.size > 1) allMods.filter { it.on } else allMods, edited, error, onSwitch = { m, on -> change { set(m.id, on) } },
                     onOption = { m, o, v -> change { setOption(m.id, o, v) } }, onRestore = { m -> change { restore(m.id) } }, loader = modInstaller == null)
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -243,6 +257,14 @@ internal fun GameSettingsPage(
                 val players = remember(r, answers) { s.device.runtime(r, r.unity?.runtime.orEmpty()).options.filter { it.unmet.isEmpty() } }
                 val runsAs by produceState<String?>(null, r.id, here, jobs[actions.setupKey(r)]?.running) {
                     value = if (here) withContext(Dispatchers.IO) { s.installer.knownPackage(r)?.let(s.installer::runsAs) } else null
+                }
+                val device by s.device.profile.collectAsStateWithLifecycle()
+                val fit = remember(answers, r) { s.device.check(r) }
+                Column(Modifier.fillMaxWidth().glass().padding(12.dp), Arrangement.spacedBy(5.dp)) {
+                    GroupLabel("Runtime diagnostics")
+                    Text(fit.fit.label, color = fit.fit.color())
+                    Text(listOfNotNull(device.model, device.gpu, runsAs).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                    (fit.unmet + fit.advice).forEach { Text(it, color = PanelColors.subtle) }
                 }
                 AdvancedTab(
                     builds = r.unity != null || r.desktop != null || r.godot != null || r.embed != null, installed = here, cache = cache,
@@ -530,4 +552,22 @@ internal fun AdvancedTab(
         add { SettingRow("Report a problem", "Review before sending", !busy, onReport) }
     })
     if (!busy) status()
+}
+
+@Composable
+private fun PerformancePicker(options: List<OptionSpec>, values: Map<String, String>, apply: (Performance) -> Unit) {
+    val display = androidx.compose.ui.platform.LocalView.current.display
+    val high = remember(display) { display?.supportedModes?.any { it.refreshRate >= 119f } == true }
+    val choices = remember(options, high) { Performance.choices(options, high) }
+    if (choices.isEmpty()) return
+    val profile by PortHubApp.services.device.profile.collectAsStateWithLifecycle()
+    val current = choices.indexOfFirst { it.values.all { (key, value) -> values[key] == value } }
+    Column(Modifier.fillMaxWidth().glass().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        GroupLabel(if (profile.isOnePlus13s()) "OnePlus 13s  /  Game tuning" else "Game tuning")
+        Picker("Performance profile", choices.map { it.label }, current, { apply(choices[it]) }) { open ->
+            SettingRow("Performance profile", choices.getOrNull(current)?.label ?: "Custom", onClick = open)
+        }
+        Text("Start with Performance. Switch to Endurance if the phone gets warm. FPS limits are targets. Changes apply at next launch.",
+            style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle)
+    }
 }

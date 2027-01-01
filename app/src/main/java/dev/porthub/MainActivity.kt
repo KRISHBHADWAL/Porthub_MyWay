@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
         // Debug builds: `--es porthub_login GOG` opens that store's sign-in page, signed in or not, to test the page.
         val debugLogin = if (!BuildConfig.DEBUG) null else intent?.getStringExtra("porthub_login")
             ?.takeIf { name -> Store.entries.any { it.name == name } }?.let { "login:$it" }
-        // Why PortHub closed last time (if it crashed or was killed): shown until copied or dismissed.
+        // Why ArcShift closed last time (if it crashed or was killed): shown until copied or dismissed.
         val crashReport = CrashReports.pending(this)
         val stuck = crashReport != null && CrashReports.stuck(this)
 
@@ -114,14 +114,14 @@ class MainActivity : ComponentActivity() {
                         properties = androidx.compose.ui.window.DialogProperties(
                             dismissOnBackPress = false, dismissOnClickOutside = false,
                         ),
-                        title = { androidx.compose.material3.Text("PortHub closed unexpectedly last time") },
+                        title = { androidx.compose.material3.Text("ArcShift closed unexpectedly last time") },
                         text = {
                             androidx.compose.foundation.layout.Column(
                                 androidx.compose.ui.Modifier.heightIn(max = 360.dp)
                                     .verticalScroll(androidx.compose.foundation.rememberScrollState())
                             ) {
                                 androidx.compose.material3.Text(
-                                    (if (stuck) "This happened more than once right after it opened, so PortHub waits for you before it signs in and loads your games. " else "") +
+                                    (if (stuck) "This happened more than once right after it opened, so ArcShift waits for you before it signs in and loads your games. " else "") +
                                         "Report this so the cause can be found. It also stays in Settings. Account names, addresses and file names of yours are left out, but read it before you share it.",
                                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                                 )

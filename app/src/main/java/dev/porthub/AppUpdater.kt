@@ -22,8 +22,8 @@ import okhttp3.Request
 import java.io.File
 
 /**
- * Keeps PortHub itself up to date from its GitHub releases (github.com/KRISHBHADWAL/Porthub_MyWay). It checks the latest
- * release when PortHub starts (at most every few hours, if the player leaves it on) and offers the update; one tap
+ * Keeps ArcShift itself up to date from its GitHub releases (github.com/KRISHBHADWAL/Porthub_MyWay). It checks the latest
+ * release when ArcShift starts (at most every few hours, if the player leaves it on) and offers the update; one tap
  * downloads the APK, checks it and hands it to Android's installer, which asks the player to confirm. Releases are signed with
  * the same key, so they install over the current version and keep everything.
  */
@@ -73,12 +73,12 @@ class AppUpdater(
 
     val currentVersion: String = BuildConfig.VERSION_NAME
 
-    /** This is an early build for supporters. It only ever updates to a Stable release that's newer than itself. */
+    /** This is a development build. It only ever updates to a Stable release that's newer than itself. */
     val preview: Boolean = isPreview(currentVersion)
 
-    /** Check for updates when PortHub starts. On by default. */
+    /** Check for updates when ArcShift starts. On by default. */
     var autoCheck: Boolean
-        get() = prefs.getBoolean(KEY_AUTO, true)
+        get() = !BuildConfig.DEBUG && prefs.getBoolean(KEY_AUTO, true)
         set(v) = prefs.edit().putBoolean(KEY_AUTO, v).apply()
 
     /** The version the player said "Later" to: the library doesn't show it again (Accounts still does). */
@@ -88,7 +88,7 @@ class AppUpdater(
 
     /**
      * On the first start after an update: gets the notes of every version since the one the player had, however it was
-     * updated. A new install shows none. Without a connection the next start tries again. Automatic checks off: PortHub
+     * updated. A new install shows none. Without a connection the next start tries again. Automatic checks off: ArcShift
      * doesn't ask GitHub by itself, and Settings still has the notes.
      */
     fun showWhatsNewIfUpdated() {
@@ -108,7 +108,7 @@ class AppUpdater(
     fun openWhatsNew() {
         scope.launch {
             runCatching { newIn(releases(), null, currentVersion) }
-                .onSuccess { if (it.isEmpty()) _state.value = State.Failed(if (preview) "MyWay preview notes are in the development branch on GitHub." else "PortHub $currentVersion has no release notes on GitHub.") else _whatsNew.value = it }
+                .onSuccess { if (it.isEmpty()) _state.value = State.Failed(if (preview) "ArcShift preview notes are in the development branch on GitHub." else "ArcShift $currentVersion has no release notes on GitHub.") else _whatsNew.value = it }
                 .onFailure { _state.value = State.Failed("Couldn't get the release notes: ${it.message ?: it.javaClass.simpleName}") }
         }
     }
@@ -144,7 +144,7 @@ class AppUpdater(
         }
     }
 
-    /** Downloads the update and starts Android's install. PortHub closes when the update is installed. */
+    /** Downloads the update and starts Android's install. ArcShift closes when the update is installed. */
     fun install(update: Update) {
         if (_state.value is State.Downloading) return
         _state.value = State.Downloading(update, 0f)
@@ -162,7 +162,7 @@ class AppUpdater(
             }.onFailure { e ->
                 Log.w("AppUpdater", "update to ${update.version} failed", e)
                 _state.value = State.Failed(
-                    if (e is InstallNotConfirmedException) "The update wasn't confirmed, so you still have PortHub $currentVersion."
+                    if (e is InstallNotConfirmedException) "The update wasn't confirmed, so you still have ArcShift $currentVersion."
                     else "Update failed: ${e.message ?: e.javaClass.simpleName}",
                     update,
                 )
@@ -172,7 +172,7 @@ class AppUpdater(
         }
     }
 
-    /** Why [apk] can't update this PortHub, or null when it can. */
+    /** Why [apk] can't update this ArcShift, or null when it can. */
     internal fun problemWith(apk: File): String? {
         val own = context.packageName
         @Suppress("DEPRECATION")
@@ -204,7 +204,7 @@ class AppUpdater(
         val asset = apks.firstOrNull { abi in it.name.lowercase() }
             ?: apks.firstOrNull { "universal" in it.name.lowercase() }
             ?: apks.singleOrNull()
-            ?: error("PortHub $version has no APK for this device")
+            ?: error("ArcShift $version has no APK for this device")
         Update(
             version = version,
             notes = rel.body.orEmpty().trim(),
@@ -248,9 +248,9 @@ class AppUpdater(
             update == null -> "the downloaded file isn't an app Android can read. Try again."
             update.packageName != own.packageName -> "the downloaded file is another app (${update.packageName}), so it wasn't installed."
             update.signers.isEmpty() || update.signers != own.signers ->
-                "the downloaded file is signed with another key than your PortHub, so it wasn't installed. " +
-                    "If you installed PortHub from somewhere else, get it from its GitHub page."
-            update.versionCode <= own.versionCode -> "the downloaded file is the same version or older than your MyWay build, so it wasn't installed."
+                "the downloaded file is signed with another key than your ArcShift, so it wasn't installed. " +
+                    "If you installed ArcShift from somewhere else, get it from its GitHub page."
+            update.versionCode <= own.versionCode -> "the downloaded file is the same version or older than your ArcShift build, so it wasn't installed."
             else -> null
         }
 

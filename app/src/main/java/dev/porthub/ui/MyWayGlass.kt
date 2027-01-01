@@ -23,7 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 // Cache the two lights at the size of the viewport. No screen captures, offscreen blur or idle animation.
-internal fun Modifier.myWaySky() = drawWithCache {
+internal fun Modifier.arcShiftSky() = drawWithCache {
     val a = Brush.radialGradient(listOf(Color(0xFF163B53), Color.Transparent),
         Offset(size.width * .08f, -size.height * .05f), size.maxDimension * .72f)
     val b = Brush.radialGradient(listOf(Color(0xAC493087), Color.Transparent),
@@ -42,7 +42,7 @@ internal fun Modifier.glass(shape: RoundedCornerShape = Corner) =
     background(Ice, shape).border(1.dp, Rim, shape)
 
 @Composable
-internal fun MyWayDock(
+internal fun ArcShiftDock(
     items: List<Pair<String, ImageVector>>, active: String, busy: Int, navigate: (String) -> Unit,
 ) {
     val capsule = RoundedCornerShape(28.dp)

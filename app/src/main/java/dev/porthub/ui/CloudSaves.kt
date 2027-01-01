@@ -289,9 +289,12 @@ internal fun BackupsContent(port: String, cloud: String, backups: List<File>?, e
         return
     }
     PanelTitle("Backup history", port)
-    if (backups?.isEmpty() == true) Text("No backups yet. PortHub makes one before it updates the game, and when a sync replaces saves.")
+    if (backups?.isEmpty() == true) Text("No backups yet. ArcShift makes one before it updates the game, and when a sync replaces saves.")
     if (!backups.isNullOrEmpty()) gate()
-    for (f in backups.orEmpty().take(20)) PanelButton(f.name, { asking = f }, enabled = enabled)
+    var visible by remember(port, backups) { mutableIntStateOf(20) }
+    val shown = backups.orEmpty().take(visible)
+    for (f in shown) PanelButton(f.name, { asking = f }, enabled = enabled)
+    if (backups.orEmpty().size > visible) PanelButton("Show older backups", { visible += 20 })
     PanelButton("Back", onBack)
 }
 

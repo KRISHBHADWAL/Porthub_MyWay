@@ -27,7 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.porthub.AppUpdater
 import dev.porthub.PortHubApp
 
-/** A strip at the top of the library when a newer PortHub is out (until the player taps Later for that version). */
+/** A strip at the top of the library when a newer ArcShift is out (until the player taps Later for that version). */
 @Composable
 fun UpdateBanner() {
     val updater = PortHubApp.services.updater
@@ -48,9 +48,9 @@ fun UpdateBanner() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when (val st = state) {
-                        is AppUpdater.State.Downloading -> "Downloading PortHub ${update.version}…"
+                        is AppUpdater.State.Downloading -> "Downloading ArcShift ${update.version}…"
                         is AppUpdater.State.Failed -> st.message
-                        else -> "PortHub ${update.version} is out (you have ${updater.currentVersion})"
+                        else -> "ArcShift ${update.version} is out (you have ${updater.currentVersion})"
                     },
                     Modifier.weight(1f),
                     fontWeight = FontWeight.Bold,
@@ -65,7 +65,7 @@ fun UpdateBanner() {
             }
             (state as? AppUpdater.State.Downloading)?.let { d ->
                 if (d.progress != null && d.progress < 1f) LinearProgressIndicator({ d.progress }, Modifier.fillMaxWidth())
-                else Text("Confirm the update in Android's dialog. PortHub restarts when it's done.",
+                else Text("Confirm the update in Android's dialog. ArcShift restarts when it's done.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
@@ -75,6 +75,14 @@ fun UpdateBanner() {
 /** Accounts screen: the installed version, automatic checks on or off, and a manual check. */
 @Composable
 fun UpdatesCard() {
+    if (dev.porthub.BuildConfig.DEBUG) {
+        val uri = androidx.compose.ui.platform.LocalUriHandler.current
+        FlatRow("ArcShift preview · ${dev.porthub.BuildConfig.VERSION_NAME}",
+            "Test builds use a temporary signing key. Back up saves before replacing this app. Open the development builds on GitHub.") {
+            uri.openUri("https://github.com/KRISHBHADWAL/Porthub_MyWay/actions/workflows/build.yml")
+        }
+        return
+    }
     val updater = PortHubApp.services.updater
     val state by updater.state.collectAsStateWithLifecycle()
     var auto by remember { mutableStateOf(updater.autoCheck) }
@@ -84,9 +92,9 @@ fun UpdatesCard() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("PortHub updates", fontWeight = FontWeight.Bold)
+                    Text("ArcShift updates", fontWeight = FontWeight.Bold)
                     Text(
-                        "Version ${updater.currentVersion}. Checks GitHub for a new release when PortHub starts. " +
+                        "Version ${updater.currentVersion}. Checks GitHub for a new release when ArcShift starts. " +
                             "Updates install over this version and keep your sign-ins, downloads and games.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
@@ -96,14 +104,14 @@ fun UpdatesCard() {
             }
             when (val st = state) {
                 is AppUpdater.State.Checking -> Text("Checking…", style = MaterialTheme.typography.bodySmall)
-                is AppUpdater.State.UpToDate -> Text("PortHub is up to date.", style = MaterialTheme.typography.bodySmall)
+                is AppUpdater.State.UpToDate -> Text("ArcShift is up to date.", style = MaterialTheme.typography.bodySmall)
                 is AppUpdater.State.Failed -> Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 is AppUpdater.State.Downloading -> {
-                    Text("Downloading PortHub ${st.update.version}…", style = MaterialTheme.typography.bodySmall)
+                    Text("Downloading ArcShift ${st.update.version}…", style = MaterialTheme.typography.bodySmall)
                     if (st.progress != null && st.progress < 1f) LinearProgressIndicator({ st.progress }, Modifier.fillMaxWidth())
                 }
                 is AppUpdater.State.Available -> {
-                    Text("PortHub ${st.update.version} is available (${st.update.size / (1024 * 1024)} MB).", fontWeight = FontWeight.Bold)
+                    Text("ArcShift ${st.update.version} is available (${st.update.size / (1024 * 1024)} MB).", fontWeight = FontWeight.Bold)
                     // Its beginning: the window with all of it scrolls with the D-pad, a long card doesn't.
                     if (st.update.notes.isNotBlank()) MarkdownText(st.update.notes, limit = 4)
                 }

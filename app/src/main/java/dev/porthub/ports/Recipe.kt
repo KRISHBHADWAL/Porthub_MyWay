@@ -734,7 +734,11 @@ class RecipeRepository(val all: List<Recipe>) {
     /** The recipe with what this device runs it on ([dev.porthub.device.RuntimeResolver]). */
     var runtime: (Recipe) -> Recipe = { it }
 
-    fun forApp(appId: Int): List<Recipe> = all.filter { appId in it.steamAppIds }
+    // Preserve recipe order and avoid scanning every recipe for every owned app.
+    private val byApp by lazy {
+        all.flatMap { r -> r.steamAppIds.distinct().map { it to r } }.groupBy({ it.first }, { it.second })
+    }
+    fun forApp(appId: Int): List<Recipe> = byApp[appId].orEmpty()
 
     /** Steam games match by app id; GOG/Epic games by title against [Recipe.game]. */
     fun forGame(g: dev.porthub.store.LibraryGame): List<Recipe> = matching(g).map(runtime).map { r ->
@@ -748,17 +752,22 @@ class RecipeRepository(val all: List<Recipe>) {
         ) else r
     }
 
-    private fun matching(g: dev.porthub.store.LibraryGame): List<Recipe> = all.filter { r ->
+    private fun matching(g: dev.porthub.store.LibraryGame): List<Recipe> {
         val appId = g.steamAppId
-        if (r.hadesAudio != null) g.store == dev.porthub.store.Store.STEAM && appId == 1145360
-        else if (g.store == dev.porthub.store.Store.BACKUP) {
-            // The scanner already matched the dump by hash / header id / title id.
-            r.id in g.meta["recipes"].orEmpty().split(',')
-        } else if (r.backup != null) false
-        else if (appId != null) appId in r.steamAppIds
-        // Launcher-only recipes with Steam app ids fetch the game from Steam themselves, so they only fit Steam
-        // copies; one without (a launcher that signs in to GOG, say) matches GOG/Epic copies by title.
-        else (r.needsGameFiles || r.steamAppIds.isEmpty()) && titles.getValue(r.id).any { Catalog.sameKey(Catalog.normalize(g.name), it) }
+        if (g.store == dev.porthub.store.Store.BACKUP) {
+            val ids = g.meta["recipes"].orEmpty().split(',').toSet()
+            return all.filter { it.hadesAudio == null && it.id in ids }
+        }
+        // The optional Hades recipe matches by special rule, including when it has no app IDs.
+        if (appId == 1145360 && g.store == dev.porthub.store.Store.STEAM) {
+            return all.filter { it.hadesAudio != null || it.backup == null && appId in it.steamAppIds }
+        }
+        if (appId != null) return forApp(appId).filter { it.backup == null && it.hadesAudio == null }
+        val name = Catalog.normalize(g.name)
+        return all.filter { r ->
+            r.hadesAudio == null && r.backup == null && (r.needsGameFiles || r.steamAppIds.isEmpty()) &&
+                titles.getValue(r.id).any { Catalog.sameKey(name, it) }
+        }
     }
 
     /**

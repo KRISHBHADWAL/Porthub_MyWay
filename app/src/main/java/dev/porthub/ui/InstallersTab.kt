@@ -153,13 +153,16 @@ internal fun ChooseInstaller(
     val several = recipes.size > 1
     var open by rememberSaveable(game.key) { mutableStateOf(false) }
     val ports by PortHubApp.services.catalog.ports.collectAsStateWithLifecycle()
+    val revision by PortHubApp.services.device.answers.collectAsStateWithLifecycle()
     Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
         for (r in recipes) {
             val on = r == viewed
             val entry = catalogOf(r, ports)
+            val fit = remember(r, revision) { PortHubApp.services.device.check(r).fit }
             val facts = listOfNotNull(
+                fit.label.takeIf { several && r.unavailable == null },
                 developerOf(r, entry)?.let { "By $it" }, entry?.state,
-                "Recommended".takeIf { several && r == best }, "Installed".takeIf { r in installed }, "Can't be installed".takeIf { r.unavailable != null },
+                "Recommended".takeIf { several && r == best && fit.matchesDevice }, "Installed".takeIf { r in installed }, "Can't be installed".takeIf { r.unavailable != null },
             )
             Row(
                 Modifier.fillMaxWidth().focusRing(Corner).clip(Corner)

@@ -93,12 +93,20 @@ internal class Tasks(val active: List<Task>, val attention: List<Task>, val rece
     ).joinToString(" / ")
 }
 
+internal class TaskIndex(games: List<Pair<LibraryGame, List<Recipe>>>) {
+    val byKey = games.associateBy { it.first.key }
+    val byRecipe = buildMap {
+        for ((game, recipes) in games) for (recipe in recipes) put(recipe.id, game to recipe)
+    }
+}
+
 /** What PortHub is doing, what waits for the player and what finished, from the same jobs and journal the game pages read. */
 internal fun tasks(
     jobs: Map<String, JobState>, records: Map<String, SetupRecord>, hold: Hold?, games: List<Pair<LibraryGame, List<Recipe>>>, actions: Actions, ready: (LibraryGame, Recipe) -> Readiness,
+    index: TaskIndex = TaskIndex(games),
 ): Tasks {
-    val byKey = games.associateBy { it.first.key }
-    val byRecipe = games.flatMap { (g, rs) -> rs.map { it.id to (g to it) } }.toMap()
+    val byKey = index.byKey
+    val byRecipe = index.byRecipe
     /** The copy a setup was for: the same recipe can serve a Steam and a GOG copy. */
     fun of(id: String): Pair<LibraryGame, Recipe>? = records[id]?.let { byKey[it.game] }?.let { (g, rs) -> rs.firstOrNull { it.id == id }?.let { g to it } } ?: byRecipe[id]
     val active = mutableListOf<Task>()
@@ -138,10 +146,10 @@ internal fun tasks(
         if (r.step == SetupStep.PREFLIGHT && r.status != SetupStatus.INTERRUPTED) continue
         if (r.overtakenBy(records.values) { jobs["setup:$it"]?.running == true }) continue
         // One the player cancelled isn't brought up again.
-        if (r.status == SetupStatus.INTERRUPTED) attention += Task(r.name, "PortHub closed while ${r.step.doing}. It can carry on from there.", byKey[r.game]?.first)
+        if (r.status == SetupStatus.INTERRUPTED) attention += Task(r.name, "ArcShift closed while ${r.step.doing}. It can carry on from there.", byKey[r.game]?.first)
         else if (r.status == SetupStatus.STOPPED && r.error != null) attention += Task(r.name, "Setup stopped: ${r.error}", byKey[r.game]?.first)
     }
-    val recent = records.values.filter { it.status == SetupStatus.DONE && jobs["setup:${it.recipe}"]?.running != true }.sortedByDescending { it.updatedAt }.mapNotNull { r ->
+    val recent = records.values.asSequence().filter { it.status == SetupStatus.DONE && jobs["setup:${it.recipe}"]?.running != true }.sortedByDescending { it.updatedAt }.mapNotNull { r ->
         val (game, recipe) = of(r.recipe) ?: return@mapNotNull null
         when (ready(game, recipe)) {
             Readiness.READY -> Task(game.name, "Installation complete", game, play = {
@@ -151,7 +159,7 @@ internal fun tasks(
             Readiness.STEPS_LEFT -> Task(game.name, "Installed. The port may ask for a step or two", game)
             else -> null
         }
-    }.take(8)
+    }.take(8).toList()
     return Tasks(active, attention, recent, queued.sortedBy { it.first }.map { it.second }, paused)
 }
 
@@ -162,7 +170,8 @@ internal fun rememberTasks(games: List<Shown>): Tasks {
     val records by s.journal.records.collectAsStateWithLifecycle()
     val hold by s.work.hold.collectAsStateWithLifecycle()
     val own = remember(games) { games.filter { it.game.isMine }.map { it.game to (it.row.installable + it.row.selfBuilt) } }
-    return remember(jobs, records, hold, own) { tasks(jobs, records, hold, own, s.actions, s.actions::readiness) }
+    val index = remember(own) { TaskIndex(own) }
+    return remember(jobs, records, hold, index) { tasks(jobs, records, hold, own, s.actions, s.actions::readiness, index) }
 }
 
 @Composable
@@ -174,6 +183,14 @@ internal fun ActivityScreen(tasks: Tasks, rail: Boolean, menu: () -> Unit, back:
             PageTitle("Activity", rail, menu, back) { Text(tasks.summary, color = PanelColors.subtle, style = MaterialTheme.typography.bodyMedium) }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(Dim.gap)) {
                 val lead = tasks.firstGame
+                if (tasks.active.any { it.pause != null } || tasks.queued.any { it.pause != null } || tasks.paused.size > 1) {
+                    Row(Modifier.fillMaxWidth().glass().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (tasks.active.any { it.pause != null } || tasks.queued.any { it.pause != null })
+                            PanelButton("Pause all", { PortHubApp.services.actions.pauseAll() }, Modifier.weight(1f))
+                        if (tasks.paused.size > 1)
+                            PanelButton("Resume all", { tasks.paused.forEach { it.resume?.invoke() } }, Modifier.weight(1f))
+                    }
+                }
                 fun focus(t: Task) = if (t === lead) Modifier.focusRequester(first) else Modifier
                 if (tasks.attention.isNotEmpty()) GroupLabel("Needs attention")
                 tasks.attention.forEach { NoteCard(it, Icons.Outlined.WarningAmber, MaterialTheme.colorScheme.tertiary, focus(it), open) }
@@ -187,7 +204,7 @@ internal fun ActivityScreen(tasks: Tasks, rail: Boolean, menu: () -> Unit, back:
                 tasks.recent.forEach { NoteCard(it, Icons.Outlined.CheckCircle, PanelColors.good, focus(it), open) }
                 if (tasks.count == 0 && tasks.recent.isEmpty()) Text("Nothing is being set up. Setups and downloads show here while they run.")
                 if (tasks.active.isNotEmpty()) Text(
-                    "Downloads carry on by themselves if Android closes PortHub or the connection drops.",
+                    "Downloads carry on by themselves if Android closes ArcShift or the connection drops.",
                     style = MaterialTheme.typography.bodySmall, color = PanelColors.subtle,
                 )
             }

@@ -15,6 +15,8 @@ import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SurfaceView;
+import android.view.Surface;
+import android.view.SurfaceHolder;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -119,7 +121,10 @@ public class GameActivity extends FullScreenGodotApp {
         Point screen = new Point();
         getWindowManager().getDefaultDisplay().getRealSize(screen);
         int shorter = Math.min(screen.x, screen.y);
-        if (height > 0 && height < shorter) resize((float) height / shorter, Math.round((float) height / shorter * Math.max(screen.x, screen.y)), height);
+        if ((height > 0 && height < shorter) || (fps > 0 && Build.VERSION.SDK_INT >= 30)) {
+            int target = height > 0 && height < shorter ? height : 0;
+            prepareDisplay(target, shorter, Math.max(screen.x, screen.y), fps, 0);
+        }
     }
 
     /** Games written in C#: their code and .NET go where Godot looks for them, once for each build of the app (GodotDotnet). */
@@ -154,17 +159,49 @@ public class GameActivity extends FullScreenGodotApp {
         for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
     }
 
-    /** Android stretches it to the screen. Godot's own 3D scaling fails on its mobile renderer in 4.1. */
-    private void resize(float to, int width, int height) {
-        SurfaceView view = surface(getWindow().getDecorView());
+    private SurfaceView gameSurface;
+    private SurfaceHolder.Callback pacing;
+
+    // Avoid a recursive view hierarchy search for every batch of controller and touch input.
+    private SurfaceView renderSurface() {
+        if (gameSurface == null || !gameSurface.isAttachedToWindow())
+            gameSurface = surface(getWindow().getDecorView());
+        return gameSurface;
+    }
+
+    /** Keep desktop pointer scaling in step with the render target. Godot 4.4+ creates its view asynchronously. */
+    private void prepareDisplay(int height, int shorter, int longer, int fps, int attempt) {
+        if (isFinishing() || isDestroyed()) return;
+        SurfaceView view = renderSurface();
         if (view == null) {
-            // From 4.4 on, Godot adds it later.
-            if (!isFinishing()) handler.postDelayed(() -> resize(to, width, height), 20);
+            if (attempt < 100) handler.postDelayed(() -> prepareDisplay(height, shorter, longer, fps, attempt + 1),
+                    attempt < 10 ? 20 : 100);
             return;
         }
-        scale = to;
-        view.getHolder().setFixedSize(width, height);
+        if (height > 0 && shorter > 0) {
+            scale = (float) height / shorter;
+            view.getHolder().setFixedSize(Math.round(scale * longer), height);
+        }
+        if (Build.VERSION.SDK_INT >= 30 && fps > 0) {
+            // A hint, never a forced display mode. Reapply only when Android recreates the surface.
+            pacing = new SurfaceHolder.Callback() {
+                @Override public void surfaceCreated(SurfaceHolder holder) {
+                    Surface target = holder.getSurface();
+                    if (Build.VERSION.SDK_INT >= 30 && target != null && target.isValid()) {
+                        try { target.setFrameRate(fps, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); }
+                        catch (IllegalArgumentException | IllegalStateException ignored) { /* Driver declined. */ }
+                    }
+                }
+                @Override public void surfaceChanged(SurfaceHolder holder, int format, int w, int h) {}
+                @Override public void surfaceDestroyed(SurfaceHolder holder) {}
+            };
+            pacingHolder = view.getHolder();
+            pacingHolder.addCallback(pacing);
+            pacing.surfaceCreated(pacingHolder);
+        }
     }
+
+    private SurfaceHolder pacingHolder;
 
     /** Godot ignores joystick events before the main loop. This callback arrives on its render thread. */
     @Override public void onGodotMainLoopStarted() {
@@ -243,6 +280,10 @@ public class GameActivity extends FullScreenGodotApp {
     }
 
     @Override public void onDestroy() {
+        if (pacingHolder != null && pacing != null) pacingHolder.removeCallback(pacing);
+        pacingHolder = null;
+        pacing = null;
+        gameSurface = null;
         if (overlay != null) {
             overlay.pause();
             overlay.destroy();
@@ -279,7 +320,7 @@ public class GameActivity extends FullScreenGodotApp {
     private void beforeFrame(Runnable input) {
         inputs.add(input);
         if (inputs.size() > 1) return;
-        SurfaceView view = surface(getWindow().getDecorView());
+        SurfaceView view = renderSurface();
         if (!(view instanceof GodotRenderView)) {
             giveInputs();
             return;
@@ -288,8 +329,7 @@ public class GameActivity extends FullScreenGodotApp {
         ((GodotRenderView) view).queueOnRenderThread(() -> {
             CountDownLatch given = new CountDownLatch(1);
             handler.postAtFrontOfQueue(() -> {
-                giveInputs();
-                given.countDown();
+                try { giveInputs(); } finally { given.countDown(); }
             });
             try {
                 given.await(50, TimeUnit.MILLISECONDS);

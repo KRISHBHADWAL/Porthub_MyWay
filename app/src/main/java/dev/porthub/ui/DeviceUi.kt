@@ -61,6 +61,7 @@ import dev.porthub.PortHubApp
 import dev.porthub.StartScreen
 import dev.porthub.device.CompatibilityResolver
 import dev.porthub.device.DeviceProfile
+import dev.porthub.device.isOnePlus13s
 import dev.porthub.device.Fit
 import dev.porthub.ports.Recipe
 import kotlinx.coroutines.launch
@@ -97,7 +98,16 @@ internal fun DevicePage() {
     val clipboard = LocalClipboardManager.current
     var scanning by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().glass().padding(16.dp)) { DeviceRows(profile) }
+    Column(Modifier.fillMaxWidth().glass().padding(16.dp), Arrangement.spacedBy(10.dp)) {
+        if (profile.isOnePlus13s()) {
+            GroupLabel("OnePlus 13s  /  CPH2723")
+            Text("Start with Performance at 720p and 60 FPS where available. For longer sessions, try Endurance.", style = MaterialTheme.typography.bodyMedium)
+        }
+        DeviceRows(profile)
+        if ("arm64-v8a" in profile.abis && "armeabi-v7a" !in profile.abis)
+            Text("64-bit ARM only. ArcShift checks for an alternate engine before recommending a port.", color = PanelColors.noticeInk)
+    }
+    Assessment(profile)
     FlatRow("Copy the hardware report", if (copied) "Copied" else "For a bug report. It stays on this device until you paste it") { clipboard.setText(AnnotatedString(device.report())); copied = true }
     FlatRow(if (scanning) "Checking" else "Check the hardware again", enabled = !scanning) {
         scanning = true
@@ -118,7 +128,7 @@ internal fun CompatibilityPage() {
 internal fun deviceLine(): String {
     val profile by PortHubApp.services.device.profile.collectAsStateWithLifecycle()
     return listOfNotNull(
-        profile.model.takeIf { it != "unknown" }, "Android " + CompatibilityResolver.androidName(profile.sdk), CompatibilityResolver.cpuName(profile.abis.firstOrNull().orEmpty()),
+        if (profile.isOnePlus13s()) "OnePlus 13s" else profile.model.takeIf { it != "unknown" }, "Android " + CompatibilityResolver.androidName(profile.sdk), CompatibilityResolver.cpuName(profile.abis.firstOrNull().orEmpty()),
     ).joinToString(" · ")
 }
 
@@ -187,18 +197,21 @@ internal fun Fit.color() = when (this) {
 @Composable
 private fun Assessment(profile: DeviceProfile) {
     val s = PortHubApp.services
-    val verdict = remember(profile) {
+    val revision by s.device.answers.collectAsStateWithLifecycle()
+    val runtime by s.gameSettings.runtimeChanges.collectAsStateWithLifecycle()
+    val verdict = remember(profile, revision, runtime) {
         s.recipes.all.filter { it.unavailable == null && it.backup == null && it.steamAppIds.isNotEmpty() }.groupBy { it.steamAppIds.first() }.values
             // The games Discover lists. One with several ports counts once, with the port that fits best.
-            .map { ports -> ports.map { s.device.check(it).fit }.minBy { BEST.indexOf(it) } }.let(dev.porthub.device.DeviceVerdict::of)
+            .map { ports -> ports.map { s.device.check(s.recipes.runtime(it)).fit }.minBy { it.priority } }.let(dev.porthub.device.DeviceVerdict::of)
     }
     Row(Modifier.fillMaxWidth().glass().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Icon(if (verdict.good) Icons.Outlined.VerifiedUser else Icons.Outlined.ErrorOutline, null, tint = if (verdict.good) PanelColors.good else MaterialTheme.colorScheme.tertiary)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (profile.probed) verdict.title else "Checking your device", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             FitBar(verdict)
-            Text("Of the ${verdict.all} PC games PortHub can set up:", style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle)
+            Text("Of the ${verdict.all} PC games ArcShift can set up:", style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle)
             Tally(verdict.fine, "meet the requirements", PanelColors.good)
+            Tally(verdict.unknown, "need more information", PanelColors.subtle)
             Tally(verdict.doubtful, "may have performance problems", MaterialTheme.colorScheme.tertiary)
             Tally(verdict.unfit, "don't meet the requirements", MaterialTheme.colorScheme.error)
             Text("That's from what each port asks for, not from playing it here. A game's page says more, before anything is downloaded.", style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle)
@@ -209,7 +222,7 @@ private fun Assessment(profile: DeviceProfile) {
 /** The games by how they fit, as one bar. */
 @Composable
 private fun FitBar(v: dev.porthub.device.DeviceVerdict) = Row(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), Arrangement.spacedBy(2.dp)) {
-    for ((n, color) in listOf(v.fine to PanelColors.good, v.doubtful to MaterialTheme.colorScheme.tertiary, v.unfit to MaterialTheme.colorScheme.error)) if (n > 0) Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(color))
+    for ((n, color) in listOf(v.fine to PanelColors.good, v.unknown to PanelColors.subtle, v.doubtful to MaterialTheme.colorScheme.tertiary, v.unfit to MaterialTheme.colorScheme.error)) if (n > 0) Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(color))
 }
 
 @Composable
@@ -220,7 +233,7 @@ private fun Tally(count: Int, text: String, color: Color) {
     }
 }
 
-private val BEST = listOf(Fit.TESTED, Fit.MEETS, Fit.UNKNOWN, Fit.LIMITED, Fit.UNFIT)
+
 
 /** Home, once, for players who used PortHub before it had the first-run guide. */
 @Composable
@@ -232,7 +245,7 @@ internal fun DeviceBanner() {
     Card(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("PortHub now checks what your device can run", fontWeight = FontWeight.SemiBold)
+                Text("ArcShift now checks what your device can run", fontWeight = FontWeight.SemiBold)
                 Text(
                     "${profile.model}${profile.gpu?.let { ", $it" } ?: ""}. Each game page says if it fits. Details are in Settings.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -261,10 +274,10 @@ internal fun DeviceSetupScreen(onDone: (StartScreen.After) -> Unit) {
     fun finish(how: StartScreen.After = StartScreen.After.SKIP) { device.setupDone = true; device.setupPage = 0; onDone(how) }
     BackHandler(enabled = page > 0) { go(page - 1) }
     LaunchedEffect(page) { runCatching { next.requestFocus() } }
-    val title = listOf("Welcome to PortHub", "Your device", "Where are your games?")[page]
+    val title = listOf("Welcome to ArcShift", "Your device", "Where are your games?")[page]
 
     Surface(color = MaterialTheme.colorScheme.background) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.fillMaxSize().arcShiftSky().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth > maxHeight
             Column(Modifier.widthIn(max = if (wide) 1000.dp else 640.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
                 ThinBar((page + 1f) / (last + 1))
@@ -278,7 +291,7 @@ internal fun DeviceSetupScreen(onDone: (StartScreen.After) -> Unit) {
                                 val hardware: @Composable () -> Unit = { Hardware(profile) }
                                 val settings: @Composable () -> Unit = {
                                     Column(Modifier.glass().padding(16.dp)) { WarningsSwitch() }
-                                    InfoPanel("Nothing to allow yet", "Android asks before PortHub may install a port or reach a game's folder. PortHub only asks for that when a game you set up needs it.")
+                                    InfoPanel("Nothing to allow yet", "Android asks before ArcShift may install a port or reach a game's folder. ArcShift only asks for that when a game you set up needs it.")
                                 }
                                 if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp)) { Assessment(profile); hardware() }
@@ -334,7 +347,7 @@ internal fun Emblem(modifier: Modifier, words: @Composable () -> Unit = {}) = Bo
     Orbit(Modifier.matchParentSize())
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(dev.porthub.R.drawable.porthub_mark), null, Modifier.width(168.dp).aspectRatio(1.6f), contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            androidx.compose.ui.res.painterResource(dev.porthub.R.drawable.arcshift_mark), null, Modifier.width(168.dp).aspectRatio(1.6f), contentScale = androidx.compose.ui.layout.ContentScale.Fit,
         )
         words()
     }
@@ -347,9 +360,9 @@ private fun Welcome(wide: Boolean, room: androidx.compose.ui.unit.Dp) {
     val points: @Composable (Modifier) -> Unit = { m ->
         Column(m, Arrangement.spacedBy(18.dp)) {
             Text("Play your PC and console games on Android", style = MaterialTheme.typography.headlineMedium)
-            Point(Icons.Outlined.VerifiedUser, "See what runs here", "PortHub checks this device first, so you know before you download a game. The results stay on it.")
+            Point(Icons.Outlined.VerifiedUser, "See what runs here", "ArcShift checks this device first, so you know before you download a game. The results stay on it.")
             Point(Icons.Outlined.FolderOpen, "Bring games you own", "From Steam, GOG or Epic, or from files you already have.")
-            Point(Icons.Outlined.SportsEsports, "Set up and play", "PortHub finds the Android port and puts the game's files in place.")
+            Point(Icons.Outlined.SportsEsports, "Set up and play", "ArcShift finds the Android port and puts the game's files in place.")
         }
     }
     if (wide) Row(Modifier.padding(bottom = 12.dp).heightIn(min = room - 12.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {

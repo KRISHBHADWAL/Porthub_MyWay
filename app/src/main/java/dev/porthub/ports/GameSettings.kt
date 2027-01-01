@@ -16,6 +16,16 @@ data class SettingsSpec(val version: Int = 1, val options: List<OptionSpec> = em
         // Of Unity's games only the Mono ones: the patcher that makes a game listen works on its C# code.
         o.valid && (o.choices.none { it.sharedPositions != null } || recipe.gameMakerRunner && !recipe.launch?.layout.isNullOrEmpty()) &&
             if (o.runner.isEmpty()) recipe.launch != null else recipe.godot != null || recipe.unity != null && recipe.unity.il2cpp == null
+    }.map { if (recipe.godot != null) it.godotLimits() else it }
+
+    // Only extend the runner's ordinary FPS control. Keep the game default and other options untouched.
+    private fun OptionSpec.godotLimits(): OptionSpec {
+        if (tab != OptionTab.GRAPHICS || runner != setOf("fps") ||
+            choices.none { it.runner["fps"] == 60 } || choices.any { it.extras.isNotEmpty() || it.flags.isNotEmpty() }) return this
+        val more = listOf(40, 120).filter { cap -> choices.none { it.runner["fps"] == cap || it.value == cap.toString() } }
+        return copy(choices = choices + more.map { cap ->
+            ChoiceSpec(cap.toString(), if (cap == 120) "120 FPS (experimental)" else "40 FPS", runner = mapOf("fps" to cap))
+        })
     }
 
     companion object {
@@ -101,6 +111,13 @@ class GameSettings(private val store: Store) {
     }
     /** Goes up with every [setRuntime]: open pages look their recipes up again. */
     val runtimeChanges = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** One edit keeps the game from seeing half a profile and leaves controls and drivers alone. */
+    fun applyGraphics(recipe: Recipe, values: Map<String, String>) {
+        val changes = options(recipe).filter { it.tab == OptionTab.GRAPHICS && it.runner.isNotEmpty() && it.id in values }
+        require(changes.size == values.size && changes.all { o -> o.choices.any { it.value == values[o.id] } })
+        store.put(changes.associate { o -> key(recipe, o) to values[o.id]?.takeUnless { it == o.default } })
+    }
 
     fun reset(recipe: Recipe) = store.put(options(recipe).associate { key(recipe, it) to null })
 

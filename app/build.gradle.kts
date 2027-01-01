@@ -19,7 +19,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.porthub.myway"
+        applicationId = "dev.porthub.arcshift"
         minSdk = 26
         targetSdk = 36
         versionCode = 53
@@ -40,20 +40,20 @@ android {
     lint { ignoreTestSources = true }
 
     // Release signing is opt-in. CI and fresh checkouts produce an unsigned release.
-    val myWayKey = providers.environmentVariable("MYWAY_KEYSTORE").orNull
-    if (!myWayKey.isNullOrBlank()) {
-        signingConfigs.create("myway") {
-            storeFile = file(myWayKey)
-            storePassword = providers.environmentVariable("MYWAY_STORE_PASSWORD").get()
-            keyAlias = providers.environmentVariable("MYWAY_KEY_ALIAS").get()
-            keyPassword = providers.environmentVariable("MYWAY_KEY_PASSWORD").get()
+    val arcShiftKey = providers.environmentVariable("ARCSHIFT_KEYSTORE").orNull
+    if (!arcShiftKey.isNullOrBlank()) {
+        signingConfigs.create("arcshift") {
+            storeFile = file(arcShiftKey)
+            storePassword = providers.environmentVariable("ARCSHIFT_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("ARCSHIFT_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("ARCSHIFT_KEY_PASSWORD").get()
         }
     }
     buildTypes {
         debug { applicationIdSuffix = if (providers.gradleProperty("porthub.thorQa").orNull == "true") ".thorqa" else ".debug" }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("myway")
+            signingConfig = signingConfigs.findByName("arcshift")
         }
     }
     compileOptions {

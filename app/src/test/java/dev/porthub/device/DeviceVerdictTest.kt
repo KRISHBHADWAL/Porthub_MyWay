@@ -22,6 +22,19 @@ class DeviceVerdictTest {
         assertEquals("Your device suits every game", of(5).title)
     }
 
-    @Test fun `ports that don't say what they need aren't counted against the device`() =
-        assertEquals("Your device suits every game", DeviceVerdict.of(listOf(Fit.UNKNOWN, Fit.TESTED)).title)
+    @Test fun unknownIsNotAMatch() {
+        val v = DeviceVerdict.of(listOf(Fit.UNKNOWN, Fit.TESTED))
+        assertEquals(1, v.fine)
+        assertEquals(1, v.unknown)
+        assertFalse(Fit.UNKNOWN.matchesDevice)
+        assertEquals("Compatibility unknown", DeviceVerdict.of(listOf(Fit.UNKNOWN)).title)
+        assertEquals(listOf(Fit.TESTED, Fit.MEETS, Fit.UNKNOWN, Fit.LIMITED, Fit.UNFIT), Fit.entries.sortedBy { it.priority })
+    }
+
+    @Test fun onePlusAdviceIsSpecific() {
+        val phone = DeviceProfile("OnePlus", "CPH2723", 35, listOf("arm64-v8a"))
+        assertTrue(phone.isOnePlus13s())
+        assertFalse(phone.copy(model = "CPH2653").isOnePlus13s())
+        assertFalse(phone.copy(manufacturer = "other").isOnePlus13s())
+    }
 }
