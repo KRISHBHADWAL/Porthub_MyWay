@@ -78,7 +78,7 @@ class AppUpdater(
 
     /** Check for updates when ArcShift starts. On by default. */
     var autoCheck: Boolean
-        get() = !BuildConfig.DEBUG && prefs.getBoolean(KEY_AUTO, true)
+        get() = BuildConfig.BUILD_TYPE == "release" && prefs.getBoolean(KEY_AUTO, true)
         set(v) = prefs.edit().putBoolean(KEY_AUTO, v).apply()
 
     /** The version the player said "Later" to: the library doesn't show it again (Accounts still does). */

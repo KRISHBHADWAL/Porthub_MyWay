@@ -174,7 +174,7 @@ private fun Lead(title: String, text: String, wide: Boolean) {
     if (wide) return words(Modifier.padding(horizontal = 4.dp))
     Row(Modifier.fillMaxWidth().background(PanelColors.panel, RouteShape).padding(horizontal = 16.dp, vertical = 18.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         words(Modifier.weight(1f))
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.porthub.R.drawable.porthub_mark), null, Modifier.width(84.dp).aspectRatio(1.6f))
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.porthub.R.drawable.arcshift_mark), null, Modifier.size(56.dp))
     }
 }
 

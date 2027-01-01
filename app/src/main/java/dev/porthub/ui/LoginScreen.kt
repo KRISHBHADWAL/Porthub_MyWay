@@ -84,7 +84,7 @@ fun LoginScreen(steam: SteamManager, state: SteamState) {
                 }
                 if (tab == 0) {
                     Text(
-                        "Recommended: your password never touches this app.",
+                        "QR sign-in gives ArcShift a saved Steam session without sharing your password. Approve only a request you started and check the device and location in Steam Guard.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(modifier = Modifier.buttonRing(), onClick = steam::loginWithQr) { Text("Show QR code") }
@@ -128,7 +128,7 @@ private fun PasswordForm(onSubmit: (String, String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "Sent directly to Steam. Only the sign-in token Steam returns is stored.",
+            "This form gives ArcShift your password to sign in with Steam. ArcShift saves the account name and encrypts the session token and Steam Guard data. Use QR to keep your password out of the app.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

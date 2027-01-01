@@ -8,7 +8,7 @@ A controller-friendly Android launcher for games you own. ArcShift is an indepen
 
 ## Try the preview
 
-Open a successful build for the `sonic` branch, then download and extract **ArcShift-arm64-debug**. Sign in to GitHub to download artifacts. The CI package is `dev.porthub.arcshift.debug`. It uses a temporary certificate, so future previews may require a reinstall. The separate release package is `dev.porthub.arcshift`. There is no public ArcShift release yet.
+Open a successful build for the `sonic` branch, then download and extract **ArcShift-arm64-preview**. Sign in to GitHub to download artifacts. The non-debuggable **ArcShift Preview** package is `dev.porthub.arcshift.preview`. It installs beside preview 1 with separate app data. Steam QR sign-in avoids typing your password here but still gives this third-party app a persistent Steam session. You can try local imports without signing in. It uses a temporary certificate, so future previews may require a reinstall. The separate release package is `dev.porthub.arcshift`. There is no public ArcShift release yet.
 
 **Protect existing saves.** The launcher can coexist with PortHub. Game app IDs and shared PortHub folders can overlap. Export saves first, avoid running setup from both launchers for the same game, and stop if Android asks to remove an existing game that you need. A runner signed by another launcher may need to be rebuilt. This build excludes the optional Hades I runner and does not send reports to upstream.
 

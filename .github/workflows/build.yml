@@ -2,7 +2,7 @@
 # one. For a branch without one, start it by hand:
 #   gh workflow run build.yml --ref <branch>
 #
-# CI never receives the release key. The debug APK has its own ID and a temporary certificate.
+# CI never receives the release key. The non-debuggable preview APK has its own ID and a temporary certificate.
 # The Hades runner needs separate local assets (tools/hades-runner).
 name: Build and test
 
@@ -42,14 +42,13 @@ jobs:
       - name: Unit tests, Android test compilation and release build
         run: sh gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:assembleRelease -Pporthub.deviceOnly=true --continue --console=plain
 
-      # Fails on errors; warnings are only in the report.
       - name: Build ARM64 preview
-        run: sh gradlew :app:assembleDebug -Pporthub.deviceOnly=true --console=plain
+        run: sh gradlew :app:assemblePreview -Pporthub.deviceOnly=true --console=plain
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ArcShift-arm64-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: ArcShift-arm64-preview
+          path: app/build/outputs/apk/preview/*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -89,3 +88,34 @@ jobs:
             app/build/reports/lint-results-debug.html
           retention-days: 14
           if-no-files-found: ignore
+
+  add-games:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Build preview with emulator support
+        run: |
+          echo "81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+          sh gradlew :app:assemblePreview --console=plain
+      - name: Open Add games and both local import screens on a portrait phone
+        run: |
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sudo chown "$(id -un)" /dev/kvm
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
+          echo no | avdmanager create avd -n testphone -k "system-images;android-35;google_apis;x86_64" --device pixel_6
+          emulator -avd testphone -no-window -no-snapshot -no-boot-anim -no-audio -no-metrics -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'tail -30 "$RUNNER_TEMP/emulator.log"; adb logcat -d -b crash | tail -80' ERR
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+          adb shell input keyevent 82
+          adb shell wm size 1216x2640
+          adb shell wm density 440
+          adb install app/build/outputs/apk/preview/*.apk
+          python3 tools/check_add_games.py

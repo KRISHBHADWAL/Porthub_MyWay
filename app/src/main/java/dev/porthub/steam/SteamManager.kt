@@ -802,7 +802,7 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
         private const val KEY_ACCOUNT = "account"
         private const val KEY_TOKEN = "refresh_token"
         private const val KEY_GUARD = "guard_data"
-        private const val DEVICE_NAME = "PortHub (Android)"
+        private const val DEVICE_NAME = "ArcShift (Android)"
         private const val KEY_LOGIN_ID = "login_id"
         private const val CONNECT_SPACING_MS = 5_000L
 

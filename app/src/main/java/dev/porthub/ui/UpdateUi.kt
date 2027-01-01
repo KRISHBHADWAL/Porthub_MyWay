@@ -75,7 +75,7 @@ fun UpdateBanner() {
 /** Accounts screen: the installed version, automatic checks on or off, and a manual check. */
 @Composable
 fun UpdatesCard() {
-    if (dev.porthub.BuildConfig.DEBUG) {
+    if (dev.porthub.BuildConfig.BUILD_TYPE != "release") {
         val uri = androidx.compose.ui.platform.LocalUriHandler.current
         FlatRow("ArcShift preview · ${dev.porthub.BuildConfig.VERSION_NAME}",
             "Test builds use a temporary signing key. Back up saves before replacing this app. Open the development builds on GitHub.") {
