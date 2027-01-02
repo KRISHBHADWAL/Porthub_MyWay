@@ -52,7 +52,6 @@ import kotlinx.serialization.builtins.serializer
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
-import dev.porthub.BuildConfig
 import dev.porthub.security.KeystoreCipher
 import dev.porthub.security.SecretCodec
 import dev.porthub.security.getSecret
@@ -170,10 +169,14 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
             if (!client.isConnected || !loggedOn) null else licenses
         }
 
+    private val session = SteamSession()
+    private var authSerial = 0L
+    private var loginDeadline: Job? = null
+
     private sealed interface Pending {
         data object Resume : Pending
         data object Qr : Pending
-        data class Password(val user: String, val pass: String) : Pending
+        class Password(val user: String, val pass: String) : Pending
     }
 
     @Volatile private var pending: Pending? = null
@@ -250,15 +253,16 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
         }
 
     private var authJob: Job? = null
+    private var libraryEpoch: Long? = null
 
     init {
         LogManager.addListener(object : LogListener {
             override fun onLog(clazz: Class<*>, message: String?, throwable: Throwable?) {
                 // JavaSteam's detailed log can include account details; keep it out of release builds' logcat.
-                if (BuildConfig.DEBUG) Log.d("JavaSteam", "${clazz.simpleName}: $message", throwable)
+                // Do not forward authentication payloads to logcat.
             }
             override fun onError(clazz: Class<*>, message: String?, throwable: Throwable?) {
-                Log.e("JavaSteam", "${clazz.simpleName}: $message", throwable)
+                Log.e("JavaSteam", "${clazz.simpleName} · ${throwable?.javaClass?.simpleName ?: "error"}")
                 // A depot the account doesn't have (a language, an extra) is skipped; it's never why a download stalls.
                 if (clazz.simpleName == "DepotDownloader" && message?.endsWith("is not available from this account.") != true) {
                     lastDownloadError = message ?: throwable?.rootMessage()
@@ -274,13 +278,12 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
             Log.i(TAG, "Logged off: ${cb.result}")
         }
         callbacks.subscribe(LicenseListCallback::class.java) { cb ->
-            if (wantOnline && cb.result == EResult.OK) {
+            if (wantOnline && loggedOn && cb.result == EResult.OK) {
                 licenses = cb.licenseList
                 scope.launch { refreshLibrary() }
             }
         }
-        if (hasSavedLogin) loadCachedLibrary()
-        loadAppIndex()
+        if (hasSavedLogin) { loadCachedLibrary(); loadAppIndex() }
         thread(name = "steam-callbacks", isDaemon = true) {
             while (true) {
                 try {
@@ -305,111 +308,148 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
         begin(Pending.Resume)
     }
 
-    fun loginWithQr() = begin(Pending.Qr)
+    val sessionOnly: Boolean get() = !session.remember
+    val hasSession: Boolean get() = loggedOn || hasSavedLogin || _state.value is SteamState.SignedIn
 
-    fun loginWithPassword(user: String, pass: String) = begin(Pending.Password(user.trim(), pass))
+    fun loginWithQr(remember: Boolean = false) = begin(Pending.Qr, remember)
 
-    fun cancelLogin() {
-        authJob?.cancel()
-        pending = null
-        wantOnline = false
-        authenticator.cancel()
-        runCatching { client.disconnect() }
-        _state.value = SteamState.SignedOut
-    }
+    fun loginWithPassword(user: String, pass: String, remember: Boolean = false) =
+        begin(Pending.Password(user.trim(), pass), remember)
 
-    fun logout() {
-        prefs.edit().clear().apply()
-        wantOnline = false
-        runCatching { user.logOff() }
-        runCatching { client.disconnect() }
+    private fun clearAccount() {
+        prefs.edit().remove(KEY_ACCOUNT).remove(KEY_TOKEN).remove(KEY_GUARD).apply()
         licenses = emptyList()
         cacheFile.delete()
         appIndexFile.delete()
         appIndex = emptyMap()
         _library.value = emptyList()
+        libraryEpoch = null
+        _libraryLoading.value = false
+    }
+
+    private fun invalidate() {
+        wantOnline = false
+        loggedOn = false
+        session.start(false)
+        authSerial++
+        pending = null
+        loginDeadline?.cancel()
+        authJob?.cancel()
+        authenticator.cancel()
+    }
+
+    @Synchronized fun cancelLogin() {
+        if (session.active != null) return logout()
+        invalidate()
+        runCatching { client.disconnect() }
         _state.value = SteamState.SignedOut
     }
 
-    private fun begin(p: Pending) {
+    @Synchronized fun logout() {
+        invalidate()
+        clearAccount()
+        prefs.edit().clear().apply()
+        runCatching { user.logOff() }
+        runCatching { client.disconnect() }
+        _state.value = SteamState.SignedOut
+    }
+
+    @Synchronized private fun begin(p: Pending, persist: Boolean = true) {
+        invalidate()
+        if (p !is Pending.Resume) clearAccount()
+        val attempt = session.start(persist)
         licenses = emptyList()
         pending = p
         wantOnline = true
         _state.value = SteamState.Connecting
-        // connect() resolves the CM server list over HTTP, so keep it off the main thread.
+        if (p !is Pending.Resume) loginDeadline = scope.launch {
+            delay(180_000)
+            synchronized(this@SteamManager) {
+                if (session.generation == attempt && session.active == null) {
+                    cancelLogin()
+                    _state.value = SteamState.Failed("Steam sign-in timed out. Start a new sign-in.")
+                }
+            }
+        }
         scope.launch { if (client.isConnected) onConnected() else startConnect() }
     }
 
-    private fun onConnected() {
+    @Synchronized private fun onConnected() {
         connecting.set(false)
+        if (!wantOnline || loggedOn) return
+        val attempt = session.generation
+        val serial = ++authSerial
+        authJob?.cancel()
+        val login = session.pending ?: session.active
+        if (login != null) {
+            session.stage(attempt, login)
+            logOnWithToken(login.account, login.token)
+            return
+        }
         when (val p = pending) {
             Pending.Resume -> {
                 val token = prefs.getSecret(secrets, KEY_TOKEN)
-                if (token == null) {
-                    pending = null
-                    wantOnline = false
-                    runCatching { client.disconnect() }
-                    _state.value = SteamState.Failed("The saved Steam sign-in can't be read any more. Please sign in again.")
+                val name = savedAccount
+                if (token == null || name.isNullOrBlank()) {
+                    logout()
+                    _state.value = SteamState.Failed("The saved Steam login is unavailable. Sign in again.")
                     return
                 }
-                _state.value = SteamState.Authenticating
-                logOnWithToken(prefs.getString(KEY_ACCOUNT, "")!!, token)
+                finishAuth(attempt, serial, SteamSession.Login(name, token, prefs.getSecret(secrets, KEY_GUARD)))
             }
-            Pending.Qr -> {
-                authJob?.cancel()
-                authJob = scope.launch { runQr() }
-            }
-            is Pending.Password -> {
-                authJob?.cancel()
-                authJob = scope.launch { runPassword(p) }
-            }
-            null -> {
-                // Reconnected after a drop while signed in.
-                val token = prefs.getSecret(secrets, KEY_TOKEN)
-                if (wantOnline && token != null) logOnWithToken(prefs.getString(KEY_ACCOUNT, "")!!, token)
-            }
+            Pending.Qr -> authJob = scope.launch { runQr(attempt, serial) }
+            is Pending.Password -> authJob = scope.launch { runPassword(p, attempt, serial) }
+            null -> Unit
         }
     }
 
-    private suspend fun runQr() {
+    @Synchronized private fun finishAuth(attempt: Long, serial: Long, login: SteamSession.Login) {
+        if (!wantOnline || serial != authSerial || !session.stage(attempt, login)) return
+        pending = null
+        _state.value = SteamState.Authenticating
+        logOnWithToken(login.account, login.token)
+    }
+
+    @Synchronized private fun showQr(serial: Long, url: String) {
+        if (serial == authSerial && pending == Pending.Qr) _state.value = SteamState.ShowQr(url)
+    }
+
+    private suspend fun runQr(attempt: Long, serial: Long) {
         try {
             val details = AuthSessionDetails().apply {
                 deviceFriendlyName = DEVICE_NAME
-                persistentSession = true
+                persistentSession = this@SteamManager.session.remember
             }
-            val session = client.authentication.beginAuthSessionViaQR(details).await()
-            _state.value = SteamState.ShowQr(session.challengeUrl)
-            session.challengeUrlChanged = IChallengeUrlChanged { s ->
-                s?.let { _state.value = SteamState.ShowQr(it.challengeUrl) }
-            }
-            val result = session.pollingWaitForResult().await()
-            _state.value = SteamState.Authenticating
-            saveLogin(result.accountName, result.refreshToken, result.newGuardData)
-            logOnWithToken(result.accountName, result.refreshToken)
+            val qr = client.authentication.beginAuthSessionViaQR(details).await()
+            showQr(serial, qr.challengeUrl)
+            qr.challengeUrlChanged = IChallengeUrlChanged { s -> s?.let { showQr(serial, it.challengeUrl) } }
+            val result = qr.pollingWaitForResult().await()
+            finishAuth(attempt, serial, SteamSession.Login(result.accountName, result.refreshToken, result.newGuardData))
         } catch (t: Throwable) {
-            fail("QR sign-in failed", t)
+            fail(serial, "QR sign-in failed", t)
         }
     }
 
-    private suspend fun runPassword(p: Pending.Password) {
+    private suspend fun runPassword(p: Pending.Password, attempt: Long, serial: Long) {
         try {
-            _state.value = SteamState.Authenticating
+            synchronized(this) {
+                if (serial != authSerial) return
+                _state.value = SteamState.Authenticating
+            }
             val details = AuthSessionDetails().apply {
                 username = p.user
                 password = p.pass
                 deviceFriendlyName = DEVICE_NAME
-                persistentSession = true
-                guardData = prefs.getSecret(secrets, KEY_GUARD)
+                persistentSession = this@SteamManager.session.remember
                 authenticator = this@SteamManager.authenticator
             }
-            val session = client.authentication.beginAuthSessionViaCredentials(details).await()
-            val result = session.pollingWaitForResult().await()
-            saveLogin(result.accountName, result.refreshToken, result.newGuardData)
-            logOnWithToken(result.accountName, result.refreshToken)
+            val passwordSession = client.authentication.beginAuthSessionViaCredentials(details).await()
+            val result = passwordSession.pollingWaitForResult().await()
+            finishAuth(attempt, serial, SteamSession.Login(result.accountName, result.refreshToken, result.newGuardData))
         } catch (t: Throwable) {
-            fail("Sign-in failed", t)
+            fail(serial, "Sign-in failed", t)
         } finally {
-            authenticator.cancel()
+            synchronized(this) { if (serial == authSerial) authenticator.cancel() }
         }
     }
 
@@ -417,35 +457,44 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
         val details = LogOnDetails().apply {
             username = account
             accessToken = token
-            shouldRememberPassword = true
+            shouldRememberPassword = session.remember
             loginID = loginId
             machineName = DEVICE_NAME
         }
         user.logOn(details)
     }
 
-    private fun onLoggedOn(cb: LoggedOnCallback) {
-        pending = null
+    @Synchronized private fun onLoggedOn(cb: LoggedOnCallback) {
+        if (!wantOnline || session.pending == null) return
+        loginDeadline?.cancel()
         if (cb.result == EResult.OK) {
+            val login = runCatching {
+                session.accept { saveLogin(it.account, it.token, it.guard) }
+            }.getOrElse {
+                logout()
+                _state.value = SteamState.Failed("Could not save your Steam session. Try session-only sign-in.")
+                return
+            } ?: return
             loggedOn = true
-            _state.value = SteamState.SignedIn(prefs.getString(KEY_ACCOUNT, "") ?: "")
+            _state.value = SteamState.SignedIn(login.account)
             return
         }
-        Log.w(TAG, "logon failed: ${cb.result} / ${cb.extendedResult}")
-        if (cb.result in TOKEN_REJECTED) prefs.edit().remove(KEY_TOKEN).apply()
-        wantOnline = false
+        if (cb.result in TOKEN_REJECTED) clearAccount()
+        invalidate()
         runCatching { client.disconnect() }
         _state.value = SteamState.Failed("Steam refused the sign-in (${cb.result}). Please sign in again.")
     }
 
-    private fun onDisconnected(cb: DisconnectedCallback) {
+    @Synchronized private fun onDisconnected(cb: DisconnectedCallback) {
         connecting.set(false)
         Log.i(TAG, "disconnected, userInitiated=${cb.isUserInitiated}")
         loggedOn = false
         licenses = emptyList()
         if (!cb.isUserInitiated && wantOnline) {
             // An auth session dies with its connection; a fresh one starts on reconnect.
-            if (pending is Pending.Qr || pending is Pending.Password) authJob?.cancel()
+            authSerial++
+            authJob?.cancel()
+            authenticator.cancel()
             scope.launch { reconnectSoon() }
         }
     }
@@ -454,17 +503,15 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
         prefs.edit().apply {
             putString(KEY_ACCOUNT, account)
             putSecret(secrets, KEY_TOKEN, token)
-            if (guard != null) putSecret(secrets, KEY_GUARD, guard)
+            putSecret(secrets, KEY_GUARD, guard)
         }.apply()
     }
 
-    private fun fail(msg: String, t: Throwable) {
-        if (t is kotlinx.coroutines.CancellationException) return
-        Log.e(TAG, msg, t)
-        wantOnline = false
-        pending = null
-        runCatching { client.disconnect() }
-        _state.value = SteamState.Failed("$msg: ${t.rootMessage()}")
+    @Synchronized private fun fail(serial: Long, msg: String, t: Throwable) {
+        if (serial != authSerial || t is kotlinx.coroutines.CancellationException) return
+        Log.e(TAG, "$msg (${t.javaClass.simpleName})")
+        cancelLogin()
+        _state.value = SteamState.Failed("$msg. Check your connection and try again.")
     }
 
     // ---------------------------------------------------------------- library
@@ -476,28 +523,41 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
      * Errors stay inside this function: it never throws, whichever scope calls it.
      */
     suspend fun refreshLibrary() {
-        if (_libraryLoading.value) return
-        _libraryLoading.value = true
+        val epoch = synchronized(this) {
+            val id = session.generation
+            if (!session.current(id) || !loggedOn || libraryEpoch == id) return
+            libraryEpoch = id
+            _libraryLoading.value = true
+            id
+        }
         val started = System.currentTimeMillis()
         try {
-            val sorted = withContext(Dispatchers.IO) { coroutineScope { loadLibrary() } }
-            val previous = _library.value.size
-            if (previous > 20 && sorted.size < previous / 2) {
-                Log.w(TAG, "refresh returned ${sorted.size} games vs $previous before; keeping the old list")
-                return
+            withContext(Dispatchers.IO) {
+                val sorted = coroutineScope { loadLibrary(epoch) }
+                val encoded = if (session.remember) LibraryJson.encodeToString(ListSerializer(OwnedGame.serializer()), sorted) else null
+                synchronized(this@SteamManager) {
+                    if (!session.current(epoch)) return@withContext
+                    val previous = _library.value.size
+                    if (previous > 20 && sorted.size < previous / 2) return@withContext
+                    _library.value = sorted
+                    if (encoded != null) runCatching { cacheFile.writeText(encoded) }
+                }
             }
-            _library.value = sorted
-            runCatching { cacheFile.writeText(LibraryJson.encodeToString(ListSerializer(OwnedGame.serializer()), sorted)) }
-            Log.i(TAG, "library: ${licenses.size} licenses, ${sorted.size} games in ${System.currentTimeMillis() - started} ms")
+            Log.i(TAG, "library: ${licenses.size} licenses, ${_library.value.size} games in ${System.currentTimeMillis() - started} ms")
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
             Log.e(TAG, "library refresh failed; keeping the old list", t)
         } finally {
-            _libraryLoading.value = false
+            synchronized(this) {
+                if (libraryEpoch == epoch) {
+                    libraryEpoch = null
+                    _libraryLoading.value = false
+                }
+            }
         }
     }
 
-    private suspend fun CoroutineScope.loadLibrary(): List<OwnedGame> {
+    private suspend fun CoroutineScope.loadLibrary(epoch: Long): List<OwnedGame> {
         val gate = Semaphore(PARALLEL)
 
         val pkgRequests = licenses.map { PICSRequest(it.packageID, it.accessToken) }
@@ -562,8 +622,11 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
             val e = fresh[id] ?: old[id]
             if (e != null) merged[id] = e else unknown++
         }
-        appIndex = merged
-        saveAppIndex()
+        synchronized(this@SteamManager) {
+            if (!session.current(epoch)) return emptyList()
+            appIndex = merged
+            if (session.remember) saveAppIndex()
+        }
         val indexed = merged.values.mapNotNull { it.game }
         // On a device that has never seen these apps, Steam may still answer with only a sha (it sent them to the
         // account recently, e.g. to another device), so the index can't name them. Steam's own owned-games list
@@ -802,7 +865,7 @@ class SteamManager(context: Context, private val scope: CoroutineScope) {
         private const val KEY_ACCOUNT = "account"
         private const val KEY_TOKEN = "refresh_token"
         private const val KEY_GUARD = "guard_data"
-        private const val DEVICE_NAME = "PortHub (Android)"
+        private const val DEVICE_NAME = "ArcShift (Android)"
         private const val KEY_LOGIN_ID = "login_id"
         private const val CONNECT_SPACING_MS = 5_000L
 

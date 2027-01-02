@@ -1,3 +1,38 @@
+<img src="app/src/main/res/drawable-nodpi/arcshift_mark.webp" alt="ArcShift emblem" width="128">
+
+# ArcShift
+
+A controller-friendly Android launcher for games you own. ArcShift is an independent fork of [PortHub by PepePondo and contributors](https://github.com/PepePondo/PortHub), based on v0.6.1 and licensed under GPLv3. Individual ports retain their own authors and licences.
+
+**Development preview 0.6.2** · [Changes and validation](https://github.com/KRISHBHADWAL/Porthub_MyWay/pull/1) · [Android builds](https://github.com/KRISHBHADWAL/Porthub_MyWay/actions/workflows/build.yml)
+
+## Try the preview
+
+Open a successful build for the `sonic` branch, then download and extract **ArcShift-arm64-preview**. Sign in to GitHub to download artifacts. **ArcShift Preview 3** installs beside previews 1 and 2 as dev.porthub.arcshift.preview3 with a temporary signing key and separate app data. Back up saves before switching.
+
+Steam sign-in is optional. Leave **Remember me** off for a session in memory. Sign out to end it immediately. Backgrounding the app can leave the process running. QR approval still gives ArcShift a Steam session. Local imports need no login.
+
+In a supported game’s graphics settings, **Automatic tuning** checks the display modes, GPU, RAM, thermal pressure and power saver when launched through ArcShift. Direct shortcuts use the runner’s last settings. Targets depend on the game and actual FPS can be lower. **Settings → Your device** offers low-memory mode and a 64-bit engine preference on dual-ABI ARM devices.
+
+**Protect existing saves.** The launcher can coexist with PortHub. Game app IDs and shared PortHub folders can overlap. Export saves first, avoid running setup from both launchers for the same game, and stop if Android asks to remove an existing game that you need. A runner signed by another launcher may need to be rebuilt. This build excludes the optional Hades I runner and does not send reports to upstream.
+
+## What changed
+
+* Glass navigation, animated selection and artwork, a compact touch dock and a landscape controller rail.
+* Library → Device match filters by the actual phone. Unknown compatibility has its own count. On the game page, device fit breaks ties before setup convenience. Installed games and manual choices keep precedence.
+* Game settings → Graphics → Performance profile shows the options each supported game can use. Start with **720p at 60 FPS** on OnePlus 13s. Try **720p at 30 FPS** for battery life. Godot games have additional 40 and experimental 120 FPS limits. A target is no guarantee of sustained frame rate. Rebuild existing Godot games with this launcher to pick up native runner changes.
+* Activity includes batch controls. Storage breaks out downloads and temporary files. Backup history can load older entries. Game settings show active mods and runtime diagnostics.
+
+## Building and signing
+
+Run `sh gradlew :unity-template:assembleRelease`, then `sh gradlew testDebugUnitTest :app:assembleDebug -Pporthub.deviceOnly=true`. The workflow also checks the release build and lint. Release builds stay unsigned unless the maintainer supplies `ARCSHIFT_KEYSTORE` (absolute path), `ARCSHIFT_KEY_ALIAS`, `ARCSHIFT_STORE_PASSWORD` and `ARCSHIFT_KEY_PASSWORD` in a trusted local environment. Keep the key backed up outside Git. Never supply it to pull request builds. Run `sh gradlew :app:assembleRelease -Pporthub.deviceOnly=true` to build. Verify the signing certificate and package before distribution. The upstream release checker targets the original app and report gateway.
+
+## Upstream documentation
+
+The following reference describes original PortHub, including its screenshots, releases, report service, development history and game setup. Report ArcShift-specific problems on this fork’s pull request.
+
+---
+
 <img src="docs/brand/porthub-banner.svg" alt="PortHub" width="240">
 
 # PortHub

@@ -70,6 +70,18 @@ internal fun StorageRows(use: StorageUse?, said: String?, busy: Boolean, onClear
     if (use?.done != true || busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp))
     said?.let { Text(it, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle) }
     if (use == null) { Text("Measuring…", Modifier.padding(8.dp), color = PanelColors.subtle); return@Column }
+    if (use.done) {
+        val temp = use.shared[SharedKind.TEMPORARY] ?: 0L
+        val tools = use.shared[SharedKind.TOOLS] ?: 0L
+        val downloads = use.games.sumOf { it.bytes[StorageKind.DOWNLOAD] ?: 0L }
+        Column(Modifier.fillMaxWidth().glass().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            GroupLabel("Storage overview")
+            Text("Downloads  ·  ${amount(downloads)}", fontWeight = FontWeight.SemiBold)
+            if (use.total > 0) ThinBar((downloads.toFloat() / use.total).coerceIn(0f, 1f))
+            Text("Temporary files  ·  ${amount(temp)}     Tools  ·  ${amount(tools)}", style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle)
+            if (temp > 0) PanelButton("Review temporary files", { clear = SharedKind.TEMPORARY }, enabled = !busy)
+        }
+    }
     for (g in use.games) FlatRow("${g.name}: ${amount(g.total)}", parts(g.bytes), enabled = g.download == null || !busy, onClick = g.key?.let { k -> { onOpen(k) } } ?: g.download?.let { d -> { drop = d } })
     for (kind in SharedKind.entries) {
         val bytes = use.shared[kind] ?: 0

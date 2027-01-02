@@ -160,6 +160,7 @@ internal object LibraryFilters {
     val onlyInstalled = mutableStateOf(false)
     val onlyFavourites = mutableStateOf(false)
     val onlyMods = mutableStateOf(false)
+    val onlyFits = mutableStateOf(false)
     val level = mutableStateOf<SetupLevel?>(null)
     val store = mutableStateOf<Store?>(null)
     val query = mutableStateOf("")
@@ -224,13 +225,14 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
     val owned by s.library.collectAsStateWithLifecycle()
     val unowned by (if (extra == "Discover") s.discover else s.unowned).collectAsStateWithLifecycle()
     val library = remember(owned, unowned) { if (unowned.isEmpty()) owned else owned + unowned }
-    val loading by s.libraryLoading.collectAsStateWithLifecycle()
+    val sourceLoading by s.libraryLoading.collectAsStateWithLifecycle()
     val catalogPorts by s.catalog.ports.collectAsStateWithLifecycle()
     val historyVersion by s.history.version.collectAsStateWithLifecycle()
     var onlyPorts by LibraryFilters.onlyPorts
     var onlyInstalled by LibraryFilters.onlyInstalled
     var onlyFavourites by LibraryFilters.onlyFavourites
     var onlyMods by LibraryFilters.onlyMods
+    var onlyFits by LibraryFilters.onlyFits
     val favourites by s.shelf.favourites.collectAsStateWithLifecycle()
     var levelFilter by LibraryFilters.level
     var storeFilter by LibraryFilters.store
@@ -252,21 +254,34 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
     LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose {} }
 
     val answers by s.device.answers.collectAsStateWithLifecycle()
-    val rows = remember(library, catalogPorts, answers) {
-        library.map { g ->
-            val offers = Offers.forGame(g, s.recipes, s.catalog.matchesFor(g.name))
-            val handWritten = offers.recipes.filter { it.unavailable == null }
-            val installable = handWritten + offers.generic.mapNotNull { dev.porthub.Actions.genericRecipe(it, g) }
-            val selfBuilt = offers.recipes.filter { it.unavailable != null && s.isInstalled(it) }
-            LibRow(
-                g, installable.size + selfBuilt.size, handWritten.size,
-                level = SetupLevel.best(installable.map { SetupLevel.of(it, s.backups.inputFor(it)) }),
-                installable = installable,
-                selfBuilt = selfBuilt,
-                unavailable = if (installable.isEmpty() && selfBuilt.isEmpty()) offers.recipes.firstNotNullOfOrNull { it.unavailable } else null,
-            )
+    val runtimeVersion by s.gameSettings.runtimeChanges.collectAsStateWithLifecycle()
+    // Keep file and PackageManager calls off the UI thread. Discard old account data on library changes.
+    val snapshot by androidx.compose.runtime.key(library) {
+        val games = library
+        androidx.compose.runtime.produceState<Pair<List<LibRow>, Set<String>>?>(null, catalogPorts, answers, runtimeVersion, tick) {
+            value = withContext(Dispatchers.IO) {
+                val rows = games.map { g ->
+                    val offers = Offers.forGame(g, s.recipes, s.catalog.matchesFor(g.name))
+                    val handWritten = offers.recipes.filter { it.unavailable == null }
+                    val installable = handWritten + offers.generic.mapNotNull { dev.porthub.Actions.genericRecipe(it, g) }
+                    val selfBuilt = offers.recipes.filter { it.unavailable != null && s.isInstalled(it) }
+                    LibRow(
+                        g, installable.size + selfBuilt.size, handWritten.size,
+                        level = SetupLevel.best(installable.map { SetupLevel.of(it, s.backups.inputFor(it)) }),
+                        installable = installable,
+                        selfBuilt = selfBuilt,
+                        unavailable = if (installable.isEmpty() && selfBuilt.isEmpty()) offers.recipes.firstNotNullOfOrNull { it.unavailable } else null,
+                    )
+                }
+                val installed = rows.filter { it.selfBuilt.isNotEmpty() || it.installable.any(s::isInstalled) }
+                    .mapTo(hashSetOf<String>()) { it.game.key }
+                rows to installed
+            }
         }
     }
+    val rows = snapshot?.first.orEmpty()
+    val installedKeys = snapshot?.second.orEmpty()
+    val loading = sourceLoading || snapshot == null
     // Stamp games and ports seen for the first time (for "Recently added" and the New row), once loading settles.
     LaunchedEffect(rows, loading) {
         if (!loading && rows.isNotEmpty()) withContext(Dispatchers.IO) {
@@ -275,14 +290,14 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
         }
     }
     val copies by s.copies.collectAsStateWithLifecycle()
-    val withState = remember(rows, tick, historyVersion, copies) {
+    val withState = remember(rows, installedKeys, historyVersion, copies) {
         val byKey = rows.associateBy { it.game.key }
         val spare = copies.values.distinct().flatMap { keys -> keys - s.pickCopy(keys) { (byKey[it]?.ports ?: 0) > 0 } }.toSet()
         rows.map { r ->
             val all = copies[r.game.key] ?: listOf(r.game.key)
             Shown(
                 r,
-                installed = r.selfBuilt.isNotEmpty() || r.installable.any(s::isInstalled),
+                installed = r.game.key in installedKeys,
                 played = all.maxOf(s.history::lastPlayed),
                 // Buying a game again elsewhere doesn't make it new.
                 added = all.minOf { maxOf(s.history.added(it), if ((byKey[it]?.ports ?: 0) > 0) s.history.ported(it) else 0L) },
@@ -296,12 +311,25 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
         val present = library.filter { it.store == Store.BACKUP }.mapNotNull { it.meta["system"] }.toSet()
         Systems.all.map { it.code }.filter { it in present }
     }
-    val shown = remember(home, extra, withState, storeFilter, systemFilter, onlyPorts, onlyInstalled, onlyFavourites, onlyMods, favourites, levelFilter, query, sort) {
+    val deviceMatches by androidx.compose.runtime.produceState<Set<String>?>(null, rows, answers, onlyFits, levelFilter, onlyMods) {
+        value = null
+        if (!onlyFits) return@produceState
+        val level = levelFilter
+        val mods = onlyMods
+        value = withContext(Dispatchers.Default) {
+            rows.filter { row -> row.installable.any { r ->
+                (!mods || r.supportsMods) &&
+                    (level == null || SetupLevel.of(r, s.backups.inputFor(r)) == level) &&
+                    s.device.check(r).fit.matchesDevice
+            } }.mapTo(hashSetOf()) { it.game.key }
+        }
+    }
+    val shown = remember(home, deviceMatches, extra, withState, storeFilter, systemFilter, onlyPorts, onlyInstalled, onlyFavourites, onlyMods, onlyFits, favourites, levelFilter, query, sort) {
         if (home || extra != null) return@remember emptyList<Shown>()
         val setupOrder = compareBy<Shown> { it.row.level?.ordinal ?: Int.MAX_VALUE }
             .thenByDescending { it.row.recipes }.thenByDescending { it.row.ports }.thenBy { it.game.name.lowercase() }
         val search = GameSearch(query)
-        val filtered = withState
+        val filtered = withState.asSequence()
             .filter { if (storeFilter == null) !it.spare else it.game.store == storeFilter && !it.game.isFromFiles }
             // Ports without a backup yet only show in the Consoles tab.
             .filter { !it.game.isPlaceholder || storeFilter == Store.BACKUP }
@@ -310,7 +338,7 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
             .filter { !onlyInstalled || it.installed }
             .filter { !onlyFavourites || it.isFavourite(favourites) }
             .filter { !onlyMods || it.row.mods }
-            .filter { levelFilter == null || it.row.level == levelFilter }
+            .filter { if (onlyFits) deviceMatches?.contains(it.game.key) == true else levelFilter == null || it.row.level == levelFilter }
         filtered
             .filter { search.matches(it.game.name, it.row.installable) }
             .sortedWith(
@@ -320,7 +348,7 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
                     LibSort.PLAYED -> compareByDescending<Shown> { it.played }.then(setupOrder)
                     LibSort.ADDED -> compareByDescending<Shown> { it.added }.thenBy { it.game.name.lowercase() }
                 }
-            )
+            ).toList()
     }
     var destinationId by remember { mutableIntStateOf(0) }
     fun browse(store: Store?, installed: Boolean) {
@@ -333,6 +361,7 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
         onlyInstalled = installed
         onlyFavourites = false
         onlyMods = false
+        onlyFits = false
         storeFilter = store
         LibraryFilters.gridStates.clear()
         scope.launch { LibraryFilters.carouselState.scrollToItem(0) }
@@ -367,7 +396,7 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
             HomeScreen(withState, loading, rail, ::menuAction, tasks, { extra = "Activity" }, onOpen, { browse(it, false) }, { browse(null, true) }, onAccounts, onAdd) { discoverQuery = ""; extra = "Discover" }
         } else {
             androidx.compose.runtime.key(destinationId) {
-                LibraryContent(narrow, rail, ::menuAction, selected, shown, tabs, systems, loading, rows, onOpen, onAdd) {
+                LibraryContent(narrow, rail, ::menuAction, selected, shown, tabs, systems, loading || (onlyFits && deviceMatches == null), rows, onOpen, onAdd) {
                     discoverQuery = query.trim()
                     extra = "Discover"
                 }
@@ -390,6 +419,7 @@ private fun LibraryContent(
     var onlyInstalled by LibraryFilters.onlyInstalled
     var onlyFavourites by LibraryFilters.onlyFavourites
     var onlyMods by LibraryFilters.onlyMods
+    var onlyFits by LibraryFilters.onlyFits
     var levelFilter by LibraryFilters.level
     var storeFilter by LibraryFilters.store
     var query by LibraryFilters.query
@@ -459,7 +489,7 @@ private fun LibraryContent(
     }
     // A new tab, sort, view or filter: back to the top, on the first card.
     var firstRun by remember { mutableStateOf(true) }
-    LaunchedEffect(storeFilter, sort, view, onlyPorts, onlyInstalled, onlyFavourites, onlyMods, levelFilter, systemFilter) {
+    LaunchedEffect(storeFilter, sort, view, onlyPorts, onlyInstalled, onlyFavourites, onlyMods, onlyFits, levelFilter, systemFilter) {
         if (firstRun) { firstRun = false; return@LaunchedEffect }
         LibraryFilters.save(ctx)
         if (view == LibView.CAROUSEL) carouselState.scrollToItem(0) else gridState.scrollToItem(0)
@@ -551,7 +581,7 @@ private fun LibraryContent(
                 Box {
                     IconButton(onClick = { filterMenu = true }, modifier = Modifier.focusRing(CircleShape)) {
                         Icon(Icons.Default.FilterList, "Filters (Select)",
-                            tint = if (onlyInstalled || onlyFavourites || onlyMods || levelFilter != null || (systemFilter != null && storeFilter == Store.BACKUP))
+                            tint = if (onlyInstalled || onlyFavourites || onlyMods || onlyFits || levelFilter != null || (systemFilter != null && storeFilter == Store.BACKUP))
                                 MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                     }
                     DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
@@ -559,6 +589,7 @@ private fun LibraryContent(
                         CheckItem("Has a port", onlyPorts) { onlyPorts = !onlyPorts }
                         CheckItem("Installed", onlyInstalled) { onlyInstalled = !onlyInstalled }
                         CheckItem("Favourites", onlyFavourites) { onlyFavourites = !onlyFavourites }
+                        CheckItem("Matches this device", onlyFits) { onlyFits = !onlyFits }
                         CheckItem("Mod support", onlyMods) { onlyMods = !onlyMods }
                         CheckItem("Games outside your libraries", showUnowned) { s.setShowUnowned(!showUnowned) }
                         HorizontalDivider()
@@ -585,6 +616,7 @@ private fun LibraryContent(
                 }
                 if (tabs.size > 2) KeyHint("R1")
                 // What narrows the list, in view: tap one to turn it off. Installed is always here, being the one used most.
+                ActiveFilter("Device match", onlyFits) { onlyFits = !onlyFits }
                 ActiveFilter("Installed", onlyInstalled) { onlyInstalled = !onlyInstalled }
                 if (onlyFavourites) ActiveFilter("Favourites", true) { onlyFavourites = false }
                 if (onlyMods) ActiveFilter("Mod support", true) { onlyMods = false }
@@ -616,7 +648,7 @@ private fun LibraryContent(
                 return@Column
             }
             if (shown.isEmpty()) {
-                val filters = onlyPorts || onlyInstalled || onlyFavourites || onlyMods || levelFilter != null ||
+                val filters = onlyPorts || onlyInstalled || onlyFavourites || onlyMods || onlyFits || levelFilter != null ||
                     storeFilter != null || systemFilter != null
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
@@ -631,6 +663,7 @@ private fun LibraryContent(
                         onlyInstalled = false
                         onlyFavourites = false
                         onlyMods = false
+                        onlyFits = false
                         levelFilter = null
                         systemFilter = null
                         storeFilter = null
@@ -784,7 +817,7 @@ private fun EmptyLibrary(rail: Boolean, menu: () -> Unit, title: String, add: ()
 internal fun SearchField(value: String, onChange: (String) -> Unit, focus: FocusRequester, onClose: () -> Unit, modifier: Modifier, stays: Boolean = false) {
     Row(
         modifier.height(Dim.touch).focusRing(RoundedCornerShape(24.dp), width = 2.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(24.dp)).padding(start = 14.dp),
+            .glass(RoundedCornerShape(24.dp)).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.Search, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -940,7 +973,9 @@ private fun GridCard(r: Shown, id: String, modifier: Modifier, open: (String, St
     val saves = savesOf(r)
     Card(
         onClick = { open(id, r.game.key) },
-        modifier = modifier.gameFocus(id).focusRing(RoundedCornerShape(12.dp), scale = 1.03f).greyedOut(!r.game.isMine),
+        modifier = modifier.gameFocus(id).focusRing(Corner, scale = 1.03f).greyedOut(!r.game.isMine).glass(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = Color.White),
+        shape = Corner,
     ) {
         Box {
             Cover(r.game, Modifier.fillMaxWidth().aspectRatio(460f / 215f))
@@ -967,7 +1002,9 @@ private fun ListCard(r: Shown, id: String, open: (String, String) -> Unit) {
     val saves = savesOf(r)
     Card(
         onClick = { open(id, r.game.key) },
-        modifier = Modifier.fillMaxWidth().gameFocus(id).focusRing(RoundedCornerShape(12.dp)).greyedOut(!r.game.isMine),
+        modifier = Modifier.fillMaxWidth().gameFocus(id).focusRing(Corner).greyedOut(!r.game.isMine).glass(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = Color.White),
+        shape = Corner,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
@@ -995,7 +1032,7 @@ private fun CompactCard(r: Shown, id: String, open: (String, String) -> Unit) {
     val focused = LibraryFilters.focused.value == id
     Row(
         Modifier.fillMaxWidth().height(40.dp).gameFocus(id).focusRing(RoundedCornerShape(8.dp), width = 2.dp)
-            .clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surface)
+            .clip(Corner).glass()
             .clickable { open(id, r.game.key) }.greyedOut(!r.game.isMine).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1016,13 +1053,21 @@ private fun CompactCard(r: Shown, id: String, open: (String, String) -> Unit) {
 @Composable
 private fun gameJob(r: Shown): dev.porthub.JobState? {
     val s = PortHubApp.services
-    val jobs by s.jobs.state.collectAsStateWithLifecycle()
-    if (jobs.isEmpty()) return null
-    val a = s.actions
-    val keys = listOf(a.downloadKey(r.game)) +
-        r.row.installable.flatMap { listOf(a.setupKey(it), a.apkKey(it), a.dataKey(it), a.isoKey(it)) }
-    val found = keys.mapNotNull { jobs[it] }
-    return found.firstOrNull { it.running } ?: found.firstOrNull { it.error != null }
+    val flow = remember(r.row) {
+        val a = s.actions
+        val keys = listOf(a.downloadKey(r.game)) +
+            r.row.installable.flatMap { listOf(a.setupKey(it), a.apkKey(it), a.dataKey(it), a.isoKey(it)) }
+        s.jobs.state.map { jobs ->
+            var failed: dev.porthub.JobState? = null
+            for (key in keys) {
+                val job = jobs[key] ?: continue
+                if (job.running) return@map job
+                if (failed == null && job.error != null) failed = job
+            }
+            failed
+        }.distinctUntilChanged()
+    }
+    return flow.collectAsStateWithLifecycle(initialValue = null).value
 }
 
 /** A dark band over the bottom of a card's art with the setup step and a progress bar, while a setup runs. */
@@ -1114,7 +1159,8 @@ private fun FittedArt(model: String, bg: Brush, modifier: Modifier, onError: () 
     val fills = art > 0f && box > 0f && art / box in 0.96f..1.04f
     // A wide picture in a tall space, or the other way round, would be mostly blur: the dark card shows instead.
     val near = art > 0f && box > 0f && art / box in 0.6f..1.7f
-    if (near && !fills) AsyncImage(model, null, Modifier.fillMaxSize().blur(16.dp).alpha(0.55f), contentScale = ContentScale.Crop)
+    val lowMemory by PortHubApp.services.tuning.low.collectAsStateWithLifecycle()
+    if (!lowMemory && near && !fills) AsyncImage(model, null, Modifier.fillMaxSize().blur(16.dp).alpha(0.55f), contentScale = ContentScale.Crop)
     AsyncImage(
         model, null, Modifier.fillMaxSize(), contentScale = if (fills) ContentScale.Crop else ContentScale.Fit, onError = { onError() },
         onSuccess = { val d = it.result.drawable; if (d.intrinsicHeight > 0) art = d.intrinsicWidth.toFloat() / d.intrinsicHeight },

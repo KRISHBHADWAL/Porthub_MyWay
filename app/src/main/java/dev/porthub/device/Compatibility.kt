@@ -123,7 +123,16 @@ enum class Fit(val label: String) {
     MEETS("Meets the port's requirements"),
     LIMITED("May not work on this device"),
     UNKNOWN("Not known if it runs on this device"),
-    UNFIT("Probably won't run on this device"),
+    UNFIT("Probably won't run on this device");
+
+    val matchesDevice get() = this == TESTED || this == MEETS
+    val priority get() = when (this) {
+        TESTED -> 0
+        MEETS -> 1
+        UNKNOWN -> 2
+        LIMITED -> 3
+        UNFIT -> 4
+    }
 }
 
 /** How a recipe fits a device. [unmet] needs are proven, [advice] isn't. Both only warn: the player can always go on. */

@@ -174,7 +174,7 @@ private fun Lead(title: String, text: String, wide: Boolean) {
     if (wide) return words(Modifier.padding(horizontal = 4.dp))
     Row(Modifier.fillMaxWidth().background(PanelColors.panel, RouteShape).padding(horizontal = 16.dp, vertical = 18.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         words(Modifier.weight(1f))
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.porthub.R.drawable.porthub_mark), null, Modifier.width(84.dp).aspectRatio(1.6f))
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.porthub.R.drawable.arcshift_mark), null, Modifier.size(56.dp))
     }
 }
 
@@ -235,10 +235,15 @@ internal fun importable(): List<Wanted> {
     val library by s.library.collectAsStateWithLifecycle()
     val copies by s.copies.collectAsStateWithLifecycle()
     val others by s.discover.collectAsStateWithLifecycle()
-    return remember(library, copies, others) {
+    val answers by s.device.answers.collectAsStateWithLifecycle()
+    val runtime by s.gameSettings.runtimeChanges.collectAsStateWithLifecycle()
+    return remember(library, copies, others, answers, runtime) {
         val spare = copies.values.distinct().flatMap { keys -> keys - s.pickCopy(keys) { true } }.toSet()
         (library.filter { it.store != Store.BACKUP && it.key !in spare } + others).mapNotNull { g ->
-            s.recipes.forGame(g).filter(LocalCheck::supports).let { all -> all.firstOrNull { it.verified } ?: all.firstOrNull() }?.let { Wanted(g, it) }
+            s.recipes.forGame(g).filter(LocalCheck::supports).minWithOrNull(
+                compareBy<Recipe> { if (it.unavailable != null) Int.MAX_VALUE else s.device.check(it).fit.priority }
+                    .thenByDescending { it.verified }
+            )?.let { Wanted(g, it) }
         }.sortedBy { it.game.name.lowercase() }
     }
 }

@@ -103,6 +103,13 @@ class RuntimesTest {
     private val trial = runtime("arm64", "arm64-v8a", experimental = true)
     private val done = runtime("arm64", "arm64-v8a", experimental = false)
 
+    @Test fun stableArm64PreferenceRespectsPerGameChoiceAndAbi() {
+        assertEquals("arm64", RuntimeResolver.resolve(with(done), both, rules, prefer64 = true).chosen.id)
+        assertNull(RuntimeResolver.resolve(with(done), both, rules, wanted = "", prefer64 = true).chosen.id)
+        assertNull(RuntimeResolver.resolve(with(trial), both, rules, prefer64 = true).chosen.id)
+        assertNull(RuntimeResolver.resolve(with(done), only32, rules, prefer64 = true).chosen.id)
+    }
+
     @Test fun `the recipe's own runtime comes first where it works`() {
         assertNull(RuntimeResolver.resolve(with(done), both, rules).chosen.id)
         assertNull(RuntimeResolver.resolve(with(trial), both, rules).chosen.id)

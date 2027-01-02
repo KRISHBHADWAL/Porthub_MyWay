@@ -19,12 +19,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.porthub"
+        applicationId = "dev.porthub.arcshift"
         minSdk = 26
         targetSdk = 36
-        versionCode = 52
+        versionCode = 55
         testInstrumentationRunner = "dev.porthub.BridgeCheck"
-        versionName = "0.6.1"
+        versionName = "0.6.2-preview.3"
         // Where reports go that players choose to send (docs/report-gateway.md). Releases set it, and tools/check_release.py checks that. Empty: PortHub offers no sending.
         buildConfigField("String", "REPORTS_URL", "\"${project.findProperty("porthub.reportsUrl") ?: ""}\"")
         // The Ko-fi page (docs/supporter-preview.md). Empty: PortHub doesn't show one yet.
@@ -39,13 +39,29 @@ android {
     // The screenshot helpers in androidTest aren't part of the app.
     lint { ignoreTestSources = true }
 
-    if (providers.gradleProperty("porthub.thorQa").orNull == "true") {
-        buildTypes.getByName("debug").applicationIdSuffix = ".thorqa"
+    // Release signing is opt-in. CI and fresh checkouts produce an unsigned release.
+    val arcShiftKey = providers.environmentVariable("ARCSHIFT_KEYSTORE").orNull
+    if (!arcShiftKey.isNullOrBlank()) {
+        signingConfigs.create("arcshift") {
+            storeFile = file(arcShiftKey)
+            storePassword = providers.environmentVariable("ARCSHIFT_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("ARCSHIFT_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("ARCSHIFT_KEY_PASSWORD").get()
+        }
     }
     buildTypes {
+        debug { applicationIdSuffix = if (providers.gradleProperty("porthub.thorQa").orNull == "true") ".thorqa" else ".debug" }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("arcshift")
+        }
+        // Keep CI previews isolated from debug builds and from the permanent release certificate.
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview3"
+            isDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
     compileOptions {

@@ -330,7 +330,13 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
     val newRunner by androidx.compose.runtime.produceState(false, hades?.id, tick, working) {
         value = hades != null && !working && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { actions.canUpdateHadesRunner() }
     }
-    val bestRecipe = primaryRecipes.firstOrNull { it.unavailable == null } ?: recipes.firstOrNull { it.unavailable == null }
+    val ordered = remember(recipes, answers) {
+        // Stable order keeps explicit priorities and automatic setup as tie breakers.
+        (primaryRecipes + alternativeRecipes).sortedBy { r ->
+            if (r.unavailable != null) Int.MAX_VALUE else s.device.check(r).fit.priority
+        }
+    }
+    val bestRecipe = ordered.firstOrNull { it.unavailable == null }
     val firstAction = remember { FocusRequester() }
     val rootFocus = remember { FocusRequester() }
     var manage by remember { mutableStateOf(false) }
@@ -699,8 +705,8 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
                 val misfit = r.catalogId != null && r.backup == null && input != null && (game.isPlaceholder || input.noPick)
                 val notes = if (misfit) "" else r.notes
                 InstallersLayout(
-                    // Fully automatic ones lead.
-                    choose = { ChooseInstaller(game, primaryRecipes + alternativeRecipes, r, bestRecipe, installedRecipes, notes, mark) },
+                    // Device fit first, then setup priority.
+                    choose = { ChooseInstaller(game, ordered, r, bestRecipe, installedRecipes, notes, mark) },
                     compatibility = { CompatibilityCard(game, r) },
                     // A private import uses a temporary read grant, even on the first install.
                     permissions = { if ((!game.isUnowned || takesFolder(r)) && hades == null && r.unavailable == null) key(tick) { PermissionsCard(needsFileAccess = r.data.mode != "private") } },
@@ -770,7 +776,8 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
         },
     ) { Box(Modifier.fillMaxSize()) {
         // The game's art, blurred and dimmed behind its launch screen. Android before 12 can't blur, and would show it sharp.
-        if (page in GamePage.tabs && android.os.Build.VERSION.SDK_INT >= 31) {
+        val lowMemory by PortHubApp.services.tuning.low.collectAsStateWithLifecycle()
+        if (!lowMemory && page in GamePage.tabs && android.os.Build.VERSION.SDK_INT >= 31) {
             AsyncImage(
                 model = artOf(game).header.firstOrNull(), contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(28.dp).alpha(0.22f),

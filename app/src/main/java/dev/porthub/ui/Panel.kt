@@ -41,20 +41,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /** Colours and parts of PortHub's panels: the theme's own palette (V4 design, page 2). */
 internal object PanelColors {
-    val panel = Color(0xFF17171E)
-    val item = Color(0xFF26252F)
-    val line = Color(0xFF3A3846)
-    val selected = Color(0xFF3F3253)
+    val panel = Color(0xFF111D33)
+    val item = Color(0xFF233451)
+    val line = Color(0xFF405574)
+    val selected = Color(0xFF154C55)
     val notice = Color(0xFF11253F)
     val noticeLine = Color(0xFF4DA3FF)
     val noticeInk = Color(0xFF9CCBFF)
-    val good = Color(0xFFA4D007)
-    val subtle = Color(0xFFC0BDCF)
+    val good = Color(0xFF73EBC2)
+    val subtle = Color(0xFFBCCCE1)
 }
 
 internal val PanelItemShape = Corner
@@ -78,7 +79,7 @@ internal fun PanelDialog(onDismiss: () -> Unit, scroll: ScrollState = rememberSc
 @Composable
 internal fun PanelBody(scroll: ScrollState = rememberScrollState(), scrolls: Boolean = true, content: @Composable ColumnScope.() -> Unit) = CompositionLocalProvider(LocalContentColor provides Color.White) {
     Column(
-        Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().background(PanelColors.panel, RoundedCornerShape(18.dp))
+        Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().background(PanelColors.panel, Corner).glass()
             .then(if (scrolls) Modifier.verticalScroll(scroll) else Modifier).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp), content = content,
     )
@@ -127,7 +128,9 @@ internal fun FlatRow(
 /** The one thing a screen is for. */
 @Composable
 internal fun PrimaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) = Button(
-    onClick, modifier.fillMaxWidth().heightIn(min = Dim.primary).focusRing(RoundedCornerShape(14.dp)).padding(4.dp), enabled = enabled, shape = RoundedCornerShape(10.dp),
+    onClick, modifier.fillMaxWidth().heightIn(min = Dim.primary).focusRing(Corner).padding(4.dp)
+        .then(if (enabled) Modifier.background(Current, Corner) else Modifier),
+    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onPrimary), enabled = enabled, shape = Corner,
     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
 ) {
     if (icon != null) Icon(icon, null, Modifier.padding(end = 8.dp).size(20.dp))
@@ -137,18 +140,18 @@ internal fun PrimaryButton(label: String, modifier: Modifier = Modifier, enabled
 /** The other thing to do beside a [PrimaryButton]. */
 @Composable
 internal fun SecondaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) = OutlinedButton(
-    onClick, modifier.fillMaxWidth().heightIn(min = Dim.primary).focusRing(RoundedCornerShape(14.dp)).padding(4.dp), enabled = enabled, shape = RoundedCornerShape(10.dp),
+    onClick, modifier.fillMaxWidth().heightIn(min = Dim.primary).focusRing(Corner).padding(4.dp), enabled = enabled, shape = Corner,
     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
 ) { Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium, color = if (enabled) Color.White else Color.White.copy(alpha = 0.38f)) }
 
 /** A small heading in capitals over a group. */
 @Composable
 internal fun GroupLabel(text: String, modifier: Modifier = Modifier) =
-    Text(text.uppercase(), modifier, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = PanelColors.subtle)
+    Text(text.uppercase(), modifier, style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp), fontWeight = FontWeight.Medium, color = PanelColors.subtle)
 
 /** Rows that belong together, on one card. */
 @Composable
-internal fun RowCard(rows: List<@Composable () -> Unit>) = Column(Modifier.fillMaxWidth().background(PanelColors.panel, Corner).padding(horizontal = 6.dp, vertical = 4.dp)) {
+internal fun RowCard(rows: List<@Composable () -> Unit>) = Column(Modifier.fillMaxWidth().glass().padding(horizontal = 6.dp, vertical = 4.dp)) {
     rows.forEachIndexed { i, row ->
         if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = PanelColors.item)
         row()

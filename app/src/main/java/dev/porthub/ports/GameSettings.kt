@@ -85,8 +85,16 @@ class GameSettings(private val store: Store) {
     /** Option id to chosen value. A value the recipe no longer offers counts as the default. */
     fun values(recipe: Recipe): Map<String, String> = options(recipe).associate { it.id to it.choice(store.get(key(recipe, it))).value }
 
-    fun set(recipe: Recipe, option: OptionSpec, value: String) =
-        store.put(mapOf(key(recipe, option) to option.choice(value).value.takeIf { it != option.default }))
+    private fun autoKey(recipe: Recipe) = "${recipe.id}|automatic"
+    fun automatic(recipe: Recipe) = store.get(autoKey(recipe)) == "on"
+    fun setAutomatic(recipe: Recipe, enabled: Boolean) =
+        store.put(mapOf(autoKey(recipe) to "on".takeIf { enabled }))
+
+    fun set(recipe: Recipe, option: OptionSpec, value: String) {
+        val updates = mutableMapOf(key(recipe, option) to option.choice(value).value.takeIf { it != option.default })
+        if (option.tab == OptionTab.GRAPHICS) updates[autoKey(recipe)] = null
+        store.put(updates)
+    }
 
     /** The Steam branch the player chose among [SteamSpec.versions]. Null: the recipe's own choice. */
     fun branch(recipe: Recipe): String? = store.get("${recipe.id}|steam branch")?.takeIf { b -> recipe.steam.versions.any { it.branch == b } }
@@ -102,7 +110,14 @@ class GameSettings(private val store: Store) {
     /** Goes up with every [setRuntime]: open pages look their recipes up again. */
     val runtimeChanges = kotlinx.coroutines.flow.MutableStateFlow(0)
 
-    fun reset(recipe: Recipe) = store.put(options(recipe).associate { key(recipe, it) to null })
+    /** One edit keeps the game from seeing half a profile and leaves controls and drivers alone. */
+    fun applyGraphics(recipe: Recipe, values: Map<String, String>) {
+        val changes = options(recipe).filter { it.tab == OptionTab.GRAPHICS && it.runner.isNotEmpty() && it.id in values }
+        require(changes.size == values.size && changes.all { o -> o.choices.any { it.value == values[o.id] } })
+        store.put(changes.associate { o -> key(recipe, o) to values[o.id]?.takeUnless { it == o.default } } + (autoKey(recipe) to null))
+    }
+
+    fun reset(recipe: Recipe) = store.put(options(recipe).associate { key(recipe, it) to null } + (autoKey(recipe) to null))
 
     /** Changes [extras] and [flags] to what the player chose. */
     fun apply(recipe: Recipe, extras: MutableMap<String, String>, flags: MutableMap<String, Boolean>, profile: () -> TouchProfile? = { null }) {
@@ -120,10 +135,10 @@ class GameSettings(private val store: Store) {
     }
 
     /** The numbers for the Unity runner, or null when [recipe] has no such options. */
-    fun runner(recipe: Recipe): Map<String, Int>? {
+    fun runner(recipe: Recipe, overrides: Map<String, String> = emptyMap()): Map<String, Int>? {
         val options = options(recipe).filter { it.runner.isNotEmpty() }.ifEmpty { return null }
         val values = values(recipe)
-        return options.fold(emptyMap()) { all, o -> all + o.choice(values[o.id]).runner }
+        return options.fold(emptyMap()) { all, o -> all + o.choice(overrides[o.id] ?: values[o.id]).runner }
     }
 
     private fun describe(values: Map<String, String>) = values.toSortedMap().entries.joinToString(";") { "${it.key}=${it.value}" }
@@ -143,7 +158,7 @@ class GameSettings(private val store: Store) {
     fun failureDismissed(recipe: Recipe, at: Long) = store.get("failed|${recipe.id}") == at.toString()
 
     /** The player changed something from the default. */
-    fun changed(recipe: Recipe): Boolean = values(recipe) != defaults(recipe)
+    fun changed(recipe: Recipe): Boolean = automatic(recipe) || values(recipe) != defaults(recipe)
 
     companion object {
         const val LAUNCH = "launched"
