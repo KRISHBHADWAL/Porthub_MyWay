@@ -59,6 +59,11 @@ class PortHubApp : Application(), coil.ImageLoaderFactory {
      * so images go out with PortHub's own.
      */
     override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
+        .memoryCache {
+            coil.memory.MemoryCache.Builder(this@PortHubApp)
+                .maxSizePercent(if (services.tuning.low.value) 0.08 else 0.18)
+                .build()
+        }
         .okHttpClient {
             OkHttpClient.Builder().addInterceptor { chain ->
                 chain.proceed(chain.request().newBuilder().header("User-Agent", "PortHub/1.0 (Android port installer)").build())
@@ -124,6 +129,7 @@ class Services(app: Application) {
         recipes.runtime = { r -> if (r.unity?.others.isNullOrEmpty()) r else d.runtime(r, gameSettings.runtime(r)).recipe }
         recipes.testedCode = { g, r -> files.tested(g, r.id) == true }
     }
+    internal val tuning = dev.porthub.device.Tuning(app, device)
     val drivers = dev.porthub.device.DriverRegistry(app, device, appScope).also { device.driver = it::chosen }
     val credits = dev.porthub.ports.CreditsRepository(app)
     val catalog = Catalog(app, http)

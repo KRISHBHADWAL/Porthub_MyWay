@@ -104,6 +104,25 @@ internal fun DevicePage() {
             Text("Start with Performance at 720p and 60 FPS where available. For longer sessions, try Endurance.", style = MaterialTheme.typography.bodyMedium)
         }
         DeviceRows(profile)
+        val tuning = PortHubApp.services.tuning
+        val low by tuning.low.collectAsStateWithLifecycle()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Low-memory mode")
+                Text("Skip blurred art and target 30 FPS in Auto. The smaller image cache applies after restart.", style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(low, tuning::setLow, Modifier.focusRing())
+        }
+        if ("arm64-v8a" in profile.abis && "armeabi-v7a" in profile.abis) {
+            val prefer by device.prefer64.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Prefer 64-bit engines")
+                    Text("Use a compatible stable ARM64 engine at setup. Per-game choices take priority.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(prefer, device::setPrefer64, Modifier.focusRing())
+            }
+        }
         if ("arm64-v8a" in profile.abis && "armeabi-v7a" !in profile.abis)
             Text("64-bit ARM only. ArcShift checks for an alternate engine before recommending a port.", color = PanelColors.noticeInk)
     }

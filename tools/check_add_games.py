@@ -4,7 +4,7 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
-PKG = "dev.porthub.arcshift.preview"
+PKG = "dev.porthub.arcshift.preview3"
 
 
 def shell(*args):
@@ -17,8 +17,10 @@ def find(label, tap=False):
     while time.monotonic() < deadline:
         time.sleep(1)
         try:
-            xml = shell("uiautomator", "dump", "/dev/tty")
-            root = ET.fromstring(xml[xml.index("<?xml"):xml.index("</hierarchy>") + len("</hierarchy>")])
+            path = "/data/local/tmp/arcshift-ui.xml"
+            shell("rm", "-f", path)
+            shell("uiautomator", "dump", path)
+            root = ET.fromstring(shell("cat", path).strip())
         except (ValueError, ET.ParseError, subprocess.CalledProcessError):
             continue
         visible = []

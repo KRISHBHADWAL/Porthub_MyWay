@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run in a clean Linux checkout. The runner scripts replace files under app/src/main.
-# bash tools/build-runners.sh bridge|macos|box64 /absolute/path/to/new-output
+# bash tools/build-runners.sh bridge|macos|box64|il2cpp /absolute/path/to/new-output
 set -euo pipefail
 cd "$(dirname "$0")/.."
-target=${1:?choose bridge, macos or box64}
+target=${1:?choose bridge, macos, box64 or il2cpp}
 out=${2:?give a new output directory}
 [[ "$out" == /* ]] || { echo 'Use an absolute output path' >&2; exit 1; }
 mkdir "$out"
@@ -70,13 +70,19 @@ case "$target" in
         BUILD="$work/macos" sh tools/macos-runner/build.sh
         collect AArch64 "$arm"/{libporthub_macos,libc++_shared}.so
         ;;
-    box64)
+    box64|il2cpp)
         export BOX64="$work/box64"
         checkout ptitSeb/box64 2f130fab1d6e1a4ee8a71dc60cfdfcc839ad192a "$BOX64"  # v0.4.4
         android=(-G Ninja -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake"
             -DCMAKE_BUILD_TYPE=RelWithDebInfo -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30)
         cmake -S "$BOX64" -B "$BOX64/build-a64" "${android[@]}" -DANDROID=1 -DARM_DYNAREC=ON
         cmake --build "$BOX64/build-a64" --target mainobj interpreter dynarec
+        if [[ "$target" == il2cpp ]]; then
+            sh tools/unity-runner/il2cpp/build.sh
+            cp tools/unity-runner/il2cpp/out/libil2cpp.so "$arm/libporthub_il2cpp.so"
+            collect AArch64 "$arm/libporthub_il2cpp.so"
+            exit 0
+        fi
         rm -f "$arm/libporthub_windows.so"
         sh tools/windows-runner/build.sh
         collect AArch64 "$arm/libporthub_windows.so"

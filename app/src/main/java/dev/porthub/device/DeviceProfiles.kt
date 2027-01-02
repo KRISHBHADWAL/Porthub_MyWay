@@ -125,7 +125,14 @@ class DeviceProfiles(private val context: Context, scope: CoroutineScope) {
 
     fun check(recipe: Recipe, release: String? = null) = CompatibilityResolver.check(recipe, seenBy(recipe), rules, release)
 
-    fun runtime(recipe: Recipe, wanted: String? = null) = RuntimeResolver.resolve(recipe, profile.value, rules, wanted)
+    val prefer64 = MutableStateFlow(prefs.getBoolean("prefer64", false))
+    fun setPrefer64(on: Boolean) {
+        prefs.edit().putBoolean("prefer64", on).apply()
+        prefer64.value = on
+        answers.update { it + 1 }
+    }
+
+    fun runtime(recipe: Recipe, wanted: String? = null) = RuntimeResolver.resolve(recipe, profile.value, rules, wanted, prefer64.value)
 
     // ------------------------------------------------------------- warnings
 

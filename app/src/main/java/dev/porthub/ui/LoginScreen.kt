@@ -42,6 +42,7 @@ import dev.porthub.steam.SteamState
 
 @Composable
 fun LoginScreen(steam: SteamManager, state: SteamState) {
+    var keep by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val prompt by steam.authenticator.prompt.collectAsStateWithLifecycle()
 
@@ -75,6 +76,13 @@ fun LoginScreen(steam: SteamManager, state: SteamState) {
                 QrCode(state.url)
                 TextButton(modifier = Modifier.buttonRing(), onClick = steam::cancelLogin) { Text("Cancel") }
             } else {
+                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(checked = keep, onCheckedChange = { keep = it })
+                    Text("Remember me on this device")
+                }
+                Text(if (keep) "Save an encrypted Steam session for future launches."
+                    else "Session only · Sign out in Accounts to end it now. Closing the screen may leave ArcShift running in the background.",
+                    style = MaterialTheme.typography.bodySmall)
                 PrimaryTabRow(selectedTabIndex = tab, modifier = Modifier.widthIn(max = 480.dp)) {
                     Tab(modifier = Modifier.focusTint(), selected = tab == 0, onClick = { tab = 0 }, text = { Text("QR code") })
                     Tab(modifier = Modifier.focusTint(), selected = tab == 1, onClick = { tab = 1 }, text = { Text("Password") })
@@ -84,12 +92,12 @@ fun LoginScreen(steam: SteamManager, state: SteamState) {
                 }
                 if (tab == 0) {
                     Text(
-                        "QR sign-in gives ArcShift a saved Steam session without sharing your password. Approve only a request you started and check the device and location in Steam Guard.",
+                        "QR sign-in gives ArcShift a Steam session without sharing your password. Approve only a request you started and check the device and location in Steam Guard.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(modifier = Modifier.buttonRing(), onClick = steam::loginWithQr) { Text("Show QR code") }
+                    Button(modifier = Modifier.buttonRing(), onClick = { steam.loginWithQr(keep) }) { Text("Show QR code") }
                 } else {
-                    PasswordForm(onSubmit = steam::loginWithPassword)
+                    PasswordForm { user, pass -> steam.loginWithPassword(user, pass, keep) }
                 }
             }
         }
@@ -116,7 +124,7 @@ fun LoginScreen(steam: SteamManager, state: SteamState) {
 
 @Composable
 private fun PasswordForm(onSubmit: (String, String) -> Unit) {
-    var user by rememberSaveable { mutableStateOf("") }
+    var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(user, { user = it }, label = { Text("Steam account name") }, singleLine = true,
@@ -128,7 +136,7 @@ private fun PasswordForm(onSubmit: (String, String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "This form gives ArcShift your password to sign in with Steam. ArcShift saves the account name and encrypts the session token and Steam Guard data. Use QR to keep your password out of the app.",
+            "This form gives ArcShift your password to sign in with Steam. Remember me stores the account name and encrypts the session token and Guard data. Use QR to keep your password out of the app.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

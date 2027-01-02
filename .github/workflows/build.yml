@@ -19,7 +19,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [macos, il2cpp]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build ARM64 engines with 16 KB ELF alignment
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018'
+          command -v ninja || { sudo apt-get update -qq && sudo apt-get install -y ninja-build; }
+          bash tools/build-runners.sh "${{ matrix.target }}" "$RUNNER_TEMP/artifact"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-${{ matrix.target }}
+          path: app/src/main/jniLibs/arm64-v8a/libporthub_${{ matrix.target }}.so
+          if-no-files-found: error
+          retention-days: 2
+
   build:
+    needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -36,6 +60,11 @@ jobs:
       - name: Check that the Gradle wrapper is Gradle's own
         run: echo "81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
 
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: engine-*
+          merge-multiple: true
+          path: app/src/main/jniLibs/arm64-v8a
       - name: Template app, which some tests read
         run: sh gradlew :unity-template:assembleRelease --console=plain
 
@@ -89,7 +118,7 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  add-games:
+  emulator-build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -105,17 +134,53 @@ jobs:
         run: |
           echo "81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
           sh gradlew :app:assemblePreview --console=plain
-      - name: Open Add games and both local import screens on a portrait phone
+      - uses: actions/upload-artifact@v7
+        with:
+          name: emulator-apk
+          path: app/build/outputs/apk/preview/*.apk
+          if-no-files-found: error
+          retention-days: 2
+
+  add-games:
+    needs: emulator-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [28, 31, 35]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: emulator-apk
+          path: test-apk
+      - name: Start ArcShift and test both import screens
+        env:
+          API: ${{ matrix.api }}
         run: |
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sudo chown "$(id -un)" /dev/kvm
-          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
-          echo no | avdmanager create avd -n testphone -k "system-images;android-35;google_apis;x86_64" --device pixel_6
-          emulator -avd testphone -no-window -no-snapshot -no-boot-anim -no-audio -no-metrics -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          trap 'tail -30 "$RUNNER_TEMP/emulator.log"; adb logcat -d -b crash | tail -80' ERR
+          image="system-images;android-$API;google_apis;x86_64"
+          sdkmanager "emulator" "$image" >/dev/null
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/arcandroid" ANDROID_EMULATOR_HOME="$RUNNER_TEMP/arcandroid"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --force -n testphone -k "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/testphone.avd" <<< no
+          test -f "$ANDROID_AVD_HOME/testphone.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-%s\n' "$ANDROID_AVD_HOME/testphone.avd" "$API" > "$ANDROID_AVD_HOME/testphone.ini"
+          emulator -list-avds | grep -Fx testphone
+          emulator -avd testphone -no-window -no-snapshot -no-boot-anim -no-audio -no-metrics -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'tail -30 "$RUNNER_TEMP/emulator.log"; timeout 10 adb logcat -d -b crash | tail -80 || true' ERR
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
           adb shell input keyevent 82
           adb shell wm size 1216x2640
-          adb shell wm density 440
-          adb install app/build/outputs/apk/preview/*.apk
+          adb shell wm density 400
+          adb install test-apk/*.apk
+          adb logcat -b crash -c
           python3 tools/check_add_games.py
+          adb shell pidof dev.porthub.arcshift.preview3
+          if adb logcat -d -b crash | grep -F dev.porthub.arcshift.preview3; then exit 1; fi

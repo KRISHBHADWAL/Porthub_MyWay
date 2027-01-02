@@ -776,7 +776,8 @@ fun GameScreen(gameKey: String, actions: Actions, onBack: () -> Unit, onOpen: (S
         },
     ) { Box(Modifier.fillMaxSize()) {
         // The game's art, blurred and dimmed behind its launch screen. Android before 12 can't blur, and would show it sharp.
-        if (page in GamePage.tabs && android.os.Build.VERSION.SDK_INT >= 31) {
+        val lowMemory by PortHubApp.services.tuning.low.collectAsStateWithLifecycle()
+        if (!lowMemory && page in GamePage.tabs && android.os.Build.VERSION.SDK_INT >= 31) {
             AsyncImage(
                 model = artOf(game).header.firstOrNull(), contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(28.dp).alpha(0.22f),

@@ -155,6 +155,18 @@ class GameSettingsTest {
         assertEquals("third\n", logTail(f, 10)); assertEquals(f.readText(), logTail(f)); f.delete()
     }
 
+    @Test fun temporaryTuningPreservesManualFps() {
+        val r = recipe("etg-unity")
+        val option = r.settings!!.options.single()
+        settings.set(r, option, "30")
+        settings.setAutomatic(r, true)
+        assertTrue(settings.automatic(r))
+        assertEquals(mapOf("fps" to 60), settings.runner(r, mapOf("fps" to "60")))
+        assertEquals(mapOf("fps" to 30), settings.runner(r))
+        settings.set(r, option, "60")
+        assertFalse(settings.automatic(r))
+    }
+
     @Test fun godotProfilesReachTheRunnerAndRespectRefresh() {
         val games = recipes.filter { it.godot != null && it.settings != null }
         assertTrue(games.isNotEmpty())

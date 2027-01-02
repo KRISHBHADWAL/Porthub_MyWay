@@ -320,7 +320,7 @@ class Actions(private val ctx: Context) {
     private fun statusAccount(game: LibraryGame): String? = if (game.store == Store.STEAM) lastSteamAccount()?.toString() else cloudAccount(game)
 
     private fun lastSteamAccount(): Long? {
-        s.steam.steamId64()?.let { if (savePrefs.getLong("account", 0) != it) savePrefs.edit().putLong("account", it).apply(); return it }
+        s.steam.steamId64()?.let { if (!s.steam.sessionOnly && savePrefs.getLong("account", 0) != it) savePrefs.edit().putLong("account", it).apply(); return it }
         return savePrefs.getLong("account", 0).takeIf { it != 0L && s.steam.hasSavedLogin }
     }
 
@@ -962,7 +962,7 @@ class Actions(private val ctx: Context) {
      * answer, for a while. Signed out counts as no. A runner's game gets the answer returned here with its start ([steamExtras]).
      */
     private suspend fun passOnSteam(recipe: Recipe, app: Int): Boolean? {
-        val owned = if (!s.steam.online && !s.steam.hasSavedLogin) false
+        val owned = if (!s.steam.online && !s.steam.hasSession) false
         else kotlinx.coroutines.withTimeoutOrNull(STEAM_ANSWER_MS) { runCatching { app in s.steam.confirmedOwned(listOf(app)) }.getOrNull() }
         val pkg = recipe.bridgePackage
         if (owned != null && pkg != null) s.bridge.steam(pkg, s.unityBuilder.signingCertificate(), app, owned)
@@ -991,14 +991,30 @@ class Actions(private val ctx: Context) {
         return true
     }
 
+    private val preparingLaunch = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     private fun launchPrepared(recipe: Recipe, game: LibraryGame?, safe: Boolean, steam: Boolean? = null): Boolean {
-        val pkg = recipe.touchPackage?.takeUnless { safe } ?: return openPort(recipe, game, safe, steam)
+        if (safe) return openPort(recipe, game, true, steam)
         if (s.installer.knownPackage(recipe) == null) return false
-        pendingTouchRecipe = recipe
-        if (!globalTouch.waiting(pkg)) return openPort(recipe, game, safe, steam)
+        val touch = recipe.touchPackage?.let {
+            pendingTouchRecipe = recipe
+            globalTouch.waiting(it)
+        } == true
+        val tune = recipe.bridgePackage != null && s.gameSettings.automatic(recipe)
+        if (!touch && !tune) return openPort(recipe, game, false, steam)
+        if (!preparingLaunch.add(recipe.id)) return true
         s.appScope.launch {
-            runCatching { withTimeoutOrNull(3_000) { syncTouchFor(recipe) } }
-            withContext(Dispatchers.Main) { openPort(recipe, game, safe, steam) }
+            try {
+                if (touch) runCatching { withTimeoutOrNull(3_000) { syncTouchFor(recipe) } }
+                if (tune) runCatching { withTimeoutOrNull(3_000) { sendSettings(recipe) } }
+                withContext(Dispatchers.Main) { openPort(recipe, game, false, steam) }
+            } catch (e: RuntimeException) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                dev.porthub.diagnostics.Log.e("Play", "Could not start the port", e)
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(ctx, "Could not start the port. Check its installation.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            } finally { preparingLaunch.remove(recipe.id) }
         }
         return true
     }
@@ -1222,7 +1238,9 @@ class Actions(private val ctx: Context) {
      * Returns the ones it follows; null when its app is from before PortHub could do this, and needs Set up again.
      */
     suspend fun sendSettings(recipe: Recipe): Set<String>? {
-        val values = s.gameSettings.runner(recipe) ?: return emptySet()
+        val auto = if (s.gameSettings.automatic(recipe))
+            s.tuning.read().recommend(recipe.settings?.usable(recipe).orEmpty()) else null
+        val values = s.gameSettings.runner(recipe, auto?.values.orEmpty()) ?: return emptySet()
         return s.bridge.configure(requireNotNull(recipe.bridgePackage), s.unityBuilder.signingCertificate(), values)
     }
 

@@ -114,13 +114,23 @@ internal fun GameSettingsPage(
     val r = recipes.firstOrNull { it.id == recipeId } ?: recipes.first()
     val here = r in installed
     var changed by remember { mutableIntStateOf(0) }
-    val values = remember(r, changed) { s.gameSettings.values(r) }
+    val manual = remember(r, changed) { s.gameSettings.values(r) }
+    val automatic = remember(r, changed) { s.gameSettings.automatic(r) }
+    val display = androidx.compose.ui.platform.LocalView.current.display
+    val low by s.tuning.low.collectAsStateWithLifecycle()
+    val detected by s.device.profile.collectAsStateWithLifecycle()
+    val signals = remember(display, low, detected, changed, r) { s.tuning.read(display) }
     // Sent on every visit too: an app that was uninstalled in between has forgotten them.
     // Null until the app has answered; then the settings it follows, or null inside when it's too old to say.
     val follows by produceState<Result<Set<String>?>?>(null, r.id, changed, here) { if (here) value = Result.success(actions.sendSettings(r)) }
     val old = follows?.let { it.getOrNull() == null } ?: false
     // An option the game's app wouldn't follow isn't shown. One that isn't known yet is.
     val options = r.settings?.usable(r).orEmpty().filter { o -> follows?.getOrNull()?.containsAll(o.runner) ?: true }
+        .map { o -> if ("fps" !in o.runner) o else o.copy(choices = o.choices.filter { c ->
+            c.runner["fps"]?.let(signals::supports) != false
+        }) }
+    val suggested = remember(signals, options) { signals.recommend(options) }
+    val values = if (automatic) manual + suggested?.values.orEmpty() else manual
     val ownDriver = r.drivers && s.drivers.supported()
     // Games on Unity's player have no way to load another driver yet, on a device that could.
     val laterDriver = !r.drivers && r.unity != null && s.drivers.supported()
@@ -169,7 +179,10 @@ internal fun GameSettingsPage(
         when (tab) {
             SettingsTab.GRAPHICS, SettingsTab.CONTROLS -> {
                 if (tab == SettingsTab.GRAPHICS && !old && (!here || follows?.getOrNull() != null)) {
-                    PerformancePicker(options, values) { preset ->
+                    PerformancePicker(options, values, automatic, signals, suggested, { on ->
+                        s.gameSettings.setAutomatic(r, on)
+                        changed += 1
+                    }) { preset ->
                         s.gameSettings.applyGraphics(r, preset.values)
                         changed += 1
                     }
@@ -555,19 +568,25 @@ internal fun AdvancedTab(
 }
 
 @Composable
-private fun PerformancePicker(options: List<OptionSpec>, values: Map<String, String>, apply: (Performance) -> Unit) {
-    val display = androidx.compose.ui.platform.LocalView.current.display
-    val high = remember(display) { display?.supportedModes?.any { it.refreshRate >= 119f } == true }
-    val choices = remember(options, high) { Performance.choices(options, high) }
+private fun PerformancePicker(options: List<OptionSpec>, values: Map<String, String>, automatic: Boolean,
+    signals: dev.porthub.device.TuningSignals, suggested: Performance?, toggle: (Boolean) -> Unit, apply: (Performance) -> Unit) {
+    val choices = remember(options, signals) { Performance.choices(options, signals::supports) }
     if (choices.isEmpty()) return
     val profile by PortHubApp.services.device.profile.collectAsStateWithLifecycle()
     val current = choices.indexOfFirst { it.values.all { (key, value) -> values[key] == value } }
     Column(Modifier.fillMaxWidth().glass().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         GroupLabel(if (profile.isOnePlus13s()) "OnePlus 13s  /  Game tuning" else "Game tuning")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Automatic tuning", fontWeight = FontWeight.SemiBold)
+                Text("${signals.summary} · ${suggested?.label ?: "Game defaults"}", style = MaterialTheme.typography.bodySmall)
+            }
+            androidx.compose.material3.Switch(automatic, toggle, Modifier.focusRing())
+        }
         Picker("Performance profile", choices.map { it.label }, current, { apply(choices[it]) }) { open ->
             SettingRow("Performance profile", choices.getOrNull(current)?.label ?: "Custom", onClick = open)
         }
-        Text("Start with Performance. Switch to Endurance if the phone gets warm. FPS limits are targets. Changes apply at next launch.",
+        Text("Auto checks RAM, graphics, heat and battery saver at launch from ArcShift. Choosing a profile or setting turns Auto off. FPS limits are targets.",
             style = MaterialTheme.typography.bodyMedium, color = PanelColors.subtle)
     }
 }

@@ -225,7 +225,7 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
     val owned by s.library.collectAsStateWithLifecycle()
     val unowned by (if (extra == "Discover") s.discover else s.unowned).collectAsStateWithLifecycle()
     val library = remember(owned, unowned) { if (unowned.isEmpty()) owned else owned + unowned }
-    val loading by s.libraryLoading.collectAsStateWithLifecycle()
+    val sourceLoading by s.libraryLoading.collectAsStateWithLifecycle()
     val catalogPorts by s.catalog.ports.collectAsStateWithLifecycle()
     val historyVersion by s.history.version.collectAsStateWithLifecycle()
     var onlyPorts by LibraryFilters.onlyPorts
@@ -255,21 +255,33 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
 
     val answers by s.device.answers.collectAsStateWithLifecycle()
     val runtimeVersion by s.gameSettings.runtimeChanges.collectAsStateWithLifecycle()
-    val rows = remember(library, catalogPorts, answers, runtimeVersion) {
-        library.map { g ->
-            val offers = Offers.forGame(g, s.recipes, s.catalog.matchesFor(g.name))
-            val handWritten = offers.recipes.filter { it.unavailable == null }
-            val installable = handWritten + offers.generic.mapNotNull { dev.porthub.Actions.genericRecipe(it, g) }
-            val selfBuilt = offers.recipes.filter { it.unavailable != null && s.isInstalled(it) }
-            LibRow(
-                g, installable.size + selfBuilt.size, handWritten.size,
-                level = SetupLevel.best(installable.map { SetupLevel.of(it, s.backups.inputFor(it)) }),
-                installable = installable,
-                selfBuilt = selfBuilt,
-                unavailable = if (installable.isEmpty() && selfBuilt.isEmpty()) offers.recipes.firstNotNullOfOrNull { it.unavailable } else null,
-            )
+    // Keep file and PackageManager calls off the UI thread. Discard old account data on library changes.
+    val snapshot by androidx.compose.runtime.key(library) {
+        val games = library
+        androidx.compose.runtime.produceState<Pair<List<LibRow>, Set<String>>?>(null, catalogPorts, answers, runtimeVersion, tick) {
+            value = withContext(Dispatchers.IO) {
+                val rows = games.map { g ->
+                    val offers = Offers.forGame(g, s.recipes, s.catalog.matchesFor(g.name))
+                    val handWritten = offers.recipes.filter { it.unavailable == null }
+                    val installable = handWritten + offers.generic.mapNotNull { dev.porthub.Actions.genericRecipe(it, g) }
+                    val selfBuilt = offers.recipes.filter { it.unavailable != null && s.isInstalled(it) }
+                    LibRow(
+                        g, installable.size + selfBuilt.size, handWritten.size,
+                        level = SetupLevel.best(installable.map { SetupLevel.of(it, s.backups.inputFor(it)) }),
+                        installable = installable,
+                        selfBuilt = selfBuilt,
+                        unavailable = if (installable.isEmpty() && selfBuilt.isEmpty()) offers.recipes.firstNotNullOfOrNull { it.unavailable } else null,
+                    )
+                }
+                val installed = rows.filter { it.selfBuilt.isNotEmpty() || it.installable.any(s::isInstalled) }
+                    .mapTo(hashSetOf<String>()) { it.game.key }
+                rows to installed
+            }
         }
     }
+    val rows = snapshot?.first.orEmpty()
+    val installedKeys = snapshot?.second.orEmpty()
+    val loading = sourceLoading || snapshot == null
     // Stamp games and ports seen for the first time (for "Recently added" and the New row), once loading settles.
     LaunchedEffect(rows, loading) {
         if (!loading && rows.isNotEmpty()) withContext(Dispatchers.IO) {
@@ -278,10 +290,6 @@ fun LibraryScreen(home: Boolean, setHome: (Boolean) -> Unit, onOpen: (String) ->
         }
     }
     val copies by s.copies.collectAsStateWithLifecycle()
-    // Package and storage queries are independent of play-history writes.
-    val installedKeys = remember(rows, tick) {
-        rows.filter { it.selfBuilt.isNotEmpty() || it.installable.any(s::isInstalled) }.mapTo(hashSetOf()) { it.game.key }
-    }
     val withState = remember(rows, installedKeys, historyVersion, copies) {
         val byKey = rows.associateBy { it.game.key }
         val spare = copies.values.distinct().flatMap { keys -> keys - s.pickCopy(keys) { (byKey[it]?.ports ?: 0) > 0 } }.toSet()
@@ -1151,7 +1159,8 @@ private fun FittedArt(model: String, bg: Brush, modifier: Modifier, onError: () 
     val fills = art > 0f && box > 0f && art / box in 0.96f..1.04f
     // A wide picture in a tall space, or the other way round, would be mostly blur: the dark card shows instead.
     val near = art > 0f && box > 0f && art / box in 0.6f..1.7f
-    if (near && !fills) AsyncImage(model, null, Modifier.fillMaxSize().blur(16.dp).alpha(0.55f), contentScale = ContentScale.Crop)
+    val lowMemory by PortHubApp.services.tuning.low.collectAsStateWithLifecycle()
+    if (!lowMemory && near && !fills) AsyncImage(model, null, Modifier.fillMaxSize().blur(16.dp).alpha(0.55f), contentScale = ContentScale.Crop)
     AsyncImage(
         model, null, Modifier.fillMaxSize(), contentScale = if (fills) ContentScale.Crop else ContentScale.Fit, onError = { onError() },
         onSuccess = { val d = it.result.drawable; if (d.intrinsicHeight > 0) art = d.intrinsicWidth.toFloat() / d.intrinsicHeight },

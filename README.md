@@ -8,7 +8,11 @@ A controller-friendly Android launcher for games you own. ArcShift is an indepen
 
 ## Try the preview
 
-Open a successful build for the `sonic` branch, then download and extract **ArcShift-arm64-preview**. Sign in to GitHub to download artifacts. The non-debuggable **ArcShift Preview** package is `dev.porthub.arcshift.preview`. It installs beside preview 1 with separate app data. Steam QR sign-in avoids typing your password here but still gives this third-party app a persistent Steam session. You can try local imports without signing in. It uses a temporary certificate, so future previews may require a reinstall. The separate release package is `dev.porthub.arcshift`. There is no public ArcShift release yet.
+Open a successful build for the `sonic` branch, then download and extract **ArcShift-arm64-preview**. Sign in to GitHub to download artifacts. **ArcShift Preview 3** installs beside previews 1 and 2 as dev.porthub.arcshift.preview3 with a temporary signing key and separate app data. Back up saves before switching.
+
+Steam sign-in is optional. Leave **Remember me** off for a session in memory. Sign out to end it immediately. Backgrounding the app can leave the process running. QR approval still gives ArcShift a Steam session. Local imports need no login.
+
+In a supported game’s graphics settings, **Automatic tuning** checks the display modes, GPU, RAM, thermal pressure and power saver when launched through ArcShift. Direct shortcuts use the runner’s last settings. Targets depend on the game and actual FPS can be lower. **Settings → Your device** offers low-memory mode and a 64-bit engine preference on dual-ABI ARM devices.
 
 **Protect existing saves.** The launcher can coexist with PortHub. Game app IDs and shared PortHub folders can overlap. Export saves first, avoid running setup from both launchers for the same game, and stop if Android asks to remove an existing game that you need. A runner signed by another launcher may need to be rebuilt. This build excludes the optional Hades I runner and does not send reports to upstream.
 

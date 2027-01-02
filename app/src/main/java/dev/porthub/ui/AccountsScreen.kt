@@ -74,7 +74,9 @@ fun AccountsScreen(onSignIn: (Store) -> Unit, onDone: () -> Unit) {
             fun count(st: Store) = library.count { it.store == st && !it.isUnowned }
             AccountRow(
                 Store.STEAM,
-                status = (steam as? SteamState.SignedIn)?.let { "Signed in as ${it.account} · ${count(Store.STEAM)} games" },
+                status = (steam as? SteamState.SignedIn)?.let { "Signed in as ${it.account} · ${count(Store.STEAM)} games" +
+                    if (s.steam.sessionOnly) " · Session only" else " · Remembered" }
+                    ?: "Saved Steam login".takeIf { s.steam.hasSavedLogin },
                 onSignIn = { onSignIn(Store.STEAM) },
                 onSignOut = s.steam::logout,
             )

@@ -235,10 +235,15 @@ internal fun importable(): List<Wanted> {
     val library by s.library.collectAsStateWithLifecycle()
     val copies by s.copies.collectAsStateWithLifecycle()
     val others by s.discover.collectAsStateWithLifecycle()
-    return remember(library, copies, others) {
+    val answers by s.device.answers.collectAsStateWithLifecycle()
+    val runtime by s.gameSettings.runtimeChanges.collectAsStateWithLifecycle()
+    return remember(library, copies, others, answers, runtime) {
         val spare = copies.values.distinct().flatMap { keys -> keys - s.pickCopy(keys) { true } }.toSet()
         (library.filter { it.store != Store.BACKUP && it.key !in spare } + others).mapNotNull { g ->
-            s.recipes.forGame(g).filter(LocalCheck::supports).let { all -> all.firstOrNull { it.verified } ?: all.firstOrNull() }?.let { Wanted(g, it) }
+            s.recipes.forGame(g).filter(LocalCheck::supports).minWithOrNull(
+                compareBy<Recipe> { if (it.unavailable != null) Int.MAX_VALUE else s.device.check(it).fit.priority }
+                    .thenByDescending { it.verified }
+            )?.let { Wanted(g, it) }
         }.sortedBy { it.game.name.lowercase() }
     }
 }
